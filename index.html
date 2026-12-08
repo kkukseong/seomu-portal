@@ -874,7 +874,7 @@
       document.getElementById('stat-total-money').textContent = `${totalMoney.toLocaleString()}원`;
     }
 
-    // ==========================================
+// ==========================================
     // 4. e호조 서식 100% 보존 XML 조작 및 다운로드 엔진
     // ==========================================
     function escapeXml(str) {
@@ -889,113 +889,94 @@
     function triggerBlobDownload(blob, fileName) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
+      a.style.display = 'none';
       a.href = url;
       a.download = fileName;
       document.body.appendChild(a);
       a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 200);
     }
 
-    // 템플릿 시트의 2행 스타일/유효성을 유지하며 2행부터 N행까지 데이터를 채워 넣는 함수
+    // 문자열 치환 방식으로 원본 sheet1.xml의 스타일과 유효성을 100% 유지하며 데이터 삽입
     async function buildEhojoWorkbook(templateB64, rowsData, maxColLetter) {
+      if (typeof JSZip === 'undefined') {
+        throw new Error('JSZip 라이브러리가 로드되지 않았습니다. 인터넷 연결을 확인하거나 새로고침해 주세요.');
+      }
+
       const zip = await JSZip.loadAsync(templateB64, { base64: true });
-      let sheetXml = await zip.file('xl/worksheets/sheet1.xml').async('string');
+      const sheetFile = zip.file('xl/worksheets/sheet1.xml');
+      if (!sheetFile) {
+        throw new Error('템플릿 시트(sheet1.xml)를 찾을 수 없습니다.');
+      }
 
-      const parser = new DOMParser();
-      const xmlDoc = parser.parseFromString(sheetXml, 'application/xml');
-      const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+      let sheetXml = await sheetFile.async('string');
 
-      const sheetData = xmlDoc.getElementsByTagNameNS(ns, 'sheetData')[0];
-      const existingRows = Array.from(sheetData.getElementsByTagNameNS(ns, 'row'));
-
-      // 2행 템플릿의 셀 스타일(s 속성) 추출
-      const templateRow2 = existingRows.find(r => r.getAttribute('r') === '2');
+      // 1. 2행(<row r="2" ...>...</row>)에서 열별 스타일(s 속성) 추출
+      const row2Match = sheetXml.match(/<row\b[^>]*\br="2"[^>]*>([\s\S]*?)<\/row>/);
       const cellStyles = {};
-      let row2Ht = null;
-      let row2CustomHeight = null;
-
-      if (templateRow2) {
-        row2Ht = templateRow2.getAttribute('ht');
-        row2CustomHeight = templateRow2.getAttribute('customHeight');
-        Array.from(templateRow2.getElementsByTagNameNS(ns, 'c')).forEach(c => {
-          const ref = c.getAttribute('r') || '';
-          const col = ref.replace(/[0-9]/g, '');
-          const s = c.getAttribute('s');
-          if (col && s) cellStyles[col] = s;
-        });
-      }
-
-      // 기존 2행 이상 데이터 행 제거
-      existingRows.forEach(r => {
-        if (Number(r.getAttribute('r')) >= 2) {
-          sheetData.removeChild(r);
+      if (row2Match) {
+        const cellRegex = /<c\b[^>]*\br="([A-Z]+)2"[^>]*>/g;
+        let m;
+        while ((m = cellRegex.exec(row2Match[0])) !== null) {
+          const col = m[1];
+          const sMatch = m[0].match(/\bs="(\d+)"/);
+          if (sMatch) cellStyles[col] = sMatch[1];
         }
-      });
-
-      const lastRowNum = Math.max(2, rowsData.length + 1);
-
-      // dimension 범위 갱신 (예: A1:Y15)
-      const dimEl = xmlDoc.getElementsByTagNameNS(ns, 'dimension')[0];
-      if (dimEl) {
-        dimEl.setAttribute('ref', `A1:${maxColLetter}${lastRowNum}`);
       }
 
-      // 2행부터 데이터 행 생성 (원본 2행의 셀 서식 s 속성 그대로 복사)
-      rowsData.forEach((rowObj, idx) => {
+      // 2. 새로운 2행 ~ N행 XML 생성
+      const lastRowNum = Math.max(2, rowsData.length + 1);
+      const newRowsXml = rowsData.map((rowObj, idx) => {
         const rowNum = idx + 2;
-        const rowEl = xmlDoc.createElementNS(ns, 'row');
-        rowEl.setAttribute('r', String(rowNum));
-        if (row2Ht) rowEl.setAttribute('ht', row2Ht);
-        if (row2CustomHeight) rowEl.setAttribute('customHeight', row2CustomHeight);
-
-        Object.keys(cellStyles).forEach(col => {
-          const cellEl = xmlDoc.createElementNS(ns, 'c');
-          cellEl.setAttribute('r', `${col}${rowNum}`);
-          cellEl.setAttribute('s', cellStyles[col]);
-
+        const cellsXml = Object.keys(cellStyles).map(col => {
+          const sAttr = ` s="${cellStyles[col]}"`;
           const val = rowObj[col];
+
           if (val !== undefined && val !== null && val !== '') {
             if (typeof val === 'number') {
-              const vEl = xmlDoc.createElementNS(ns, 'v');
-              vEl.textContent = String(val);
-              cellEl.appendChild(vEl);
+              return `<c r="${col}${rowNum}"${sAttr}><v>${val}</v></c>`;
             } else {
-              cellEl.setAttribute('t', 'inlineStr');
-              const isEl = xmlDoc.createElementNS(ns, 'is');
-              const tEl = xmlDoc.createElementNS(ns, 't');
-              tEl.textContent = String(val);
-              isEl.appendChild(tEl);
-              cellEl.appendChild(isEl);
+              return `<c r="${col}${rowNum}"${sAttr} t="inlineStr"><is><t>${escapeXml(val)}</t></is></c>`;
             }
           }
-          rowEl.appendChild(cellEl);
-        });
+          return `<c r="${col}${rowNum}"${sAttr}/>`;
+        }).join('');
 
-        sheetData.appendChild(rowEl);
-      });
+        return `<row r="${rowNum}">${cellsXml}</row>`;
+      }).join('');
 
-      // dataValidations 범위(sqref) 및 formula1 내 2행 참조를 마지막 행까지 자동 확장
-      const dvs = Array.from(xmlDoc.getElementsByTagNameNS(ns, 'dataValidation'));
-      dvs.forEach(dv => {
-        const sqref = dv.getAttribute('sqref') || '';
-        const expandedSqref = sqref.split(/\s+/).map(part => {
+      // 3. 기존 2행 이후 데이터 행을 새 행들로 교체
+      sheetXml = sheetXml.replace(
+        /(<row\b[^>]*\br="1"[^>]*>[\s\S]*?<\/row>)[\s\S]*?(<\/sheetData>)/,
+        `$1${newRowsXml}$2`
+      );
+
+      // 4. dimension 범위 업데이트
+      sheetXml = sheetXml.replace(
+        /<dimension\b[^>]*\bref="[^"]*"/,
+        `<dimension ref="A1:${maxColLetter}${lastRowNum}"`
+      );
+
+      // 5. 드롭다운(dataValidation)의 sqref 범위를 마지막 행까지 확장
+      sheetXml = sheetXml.replace(/<dataValidation\b([^>]*)\bsqref="([^"]*)"/g, (full, prefix, sqref) => {
+        const expanded = sqref.split(/\s+/).map(part => {
           if (part.includes(':')) {
             const [start, end] = part.split(':');
-            const startCol = start.replace(/[0-9]/g, '');
-            const endCol = end.replace(/[0-9]/g, '');
-            return `${startCol}2:${endCol}${lastRowNum}`;
+            const sCol = start.replace(/[0-9]/g, '');
+            const eCol = end.replace(/[0-9]/g, '');
+            return `${sCol}2:${eCol}${lastRowNum}`;
           } else {
             const col = part.replace(/[0-9]/g, '');
             return lastRowNum > 2 ? `${col}2:${col}${lastRowNum}` : `${col}2`;
           }
         }).join(' ');
-        dv.setAttribute('sqref', expandedSqref);
+        return `<dataValidation${prefix}sqref="${expanded}"`;
       });
 
-      const serializer = new XMLSerializer();
-      const updatedXml = serializer.serializeToString(xmlDoc);
-      zip.file('xl/worksheets/sheet1.xml', updatedXml);
+      zip.file('xl/worksheets/sheet1.xml', sheetXml);
 
       return await zip.generateAsync({
         type: 'blob',
@@ -1005,57 +986,72 @@
 
     // 1) 여비상세 엑셀 다운로드 (TravalBackForm_2.0 서식)
     async function downloadTravelDetailExcel() {
-      if (currentAggregated.length === 0) return;
+      try {
+        if (currentAggregated.length === 0) {
+          alert('다운로드할 정산 데이터가 없습니다.');
+          return;
+        }
 
-      const selectedMonth = document.getElementById('month-filter').value;
-      const travelRows = currentAggregated.map(p => ({
-        A: p.name,                  // 출장자명
-        B: '',                      // 계좌번호 (공란)
-        C: '',                      // 직급명 (공란)
-        D: p.purpose,               // 출장목적
-        E: '001:할인정액',           // 정산유형 (목록값)
-        F: Number(p.startDate8),    // 일자 (8자리 YYYYMMDD, ####-##-## 서식)
-        G: '수원시의회',             // 출발지
-        H: '없음',                  // 경유지
-        I: p.place,                 // 도착지 (출장지)
-        J: '002:자가',              // 교통편 (목록값)
-        O: Number(p.startDate8),    // 출장시작일 (8자리)
-        P: Number(p.endDate8),      // 출장종료일 (8자리)
-        S: p.finalFee,              // 일비 (출장비 합산)
-        V: p.finalFee,              // 계
-        W: p.finalFee,              // 청구 및 수령액
-        X: '의회사무국',             // 실국명
-        Y: '의사담당관'              // 부서명
-      }));
+        const selectedMonth = document.getElementById('month-filter').value;
+        const travelRows = currentAggregated.map(p => ({
+          A: p.name,                  // 출장자명
+          B: '',                      // 계좌번호 (공란)
+          C: '',                      // 직급명 (공란)
+          D: p.purpose,               // 출장목적
+          E: '001:할인정액',           // 정산유형 (목록값)
+          F: Number(p.startDate8),    // 일자 (8자리 YYYYMMDD)
+          G: '수원시의회',             // 출발지
+          H: '없음',                  // 경유지
+          I: p.place,                 // 도착지 (출장지)
+          J: '002:자가',              // 교통편 (목록값)
+          O: Number(p.startDate8),    // 출장시작일 (8자리)
+          P: Number(p.endDate8),      // 출장종료일 (8자리)
+          S: p.finalFee,              // 일비 (출장비 합산)
+          V: p.finalFee,              // 계
+          W: p.finalFee,              // 청구 및 수령액
+          X: '의회사무국',             // 실국명
+          Y: '의사담당관'              // 부서명
+        }));
 
-      const blob = await buildEhojoWorkbook(TRAVEL_FORM_B64, travelRows, 'Y');
-      const suffix = selectedMonth === 'ALL' ? '전체' : selectedMonth;
-      triggerBlobDownload(blob, `여비상세_관내출장_${suffix}.xlsx`);
+        const blob = await buildEhojoWorkbook(TRAVEL_FORM_B64, travelRows, 'Y');
+        const suffix = selectedMonth === 'ALL' ? '전체' : selectedMonth;
+        triggerBlobDownload(blob, `여비상세_관내출장_${suffix}.xlsx`);
+      } catch (err) {
+        console.error(err);
+        alert('여비상세 엑셀 생성 중 오류가 발생했습니다: ' + err.message);
+      }
     }
 
     // 2) 거래처 엑셀 다운로드 (CustForm_2.0 서식)
     async function downloadCustomerExcel() {
-      if (currentAggregated.length === 0) return;
+      try {
+        if (currentAggregated.length === 0) {
+          alert('다운로드할 정산 데이터가 없습니다.');
+          return;
+        }
 
-      const selectedMonth = document.getElementById('month-filter').value;
-      // 선택된 월에서 '00월' 추출 (예: '2026-09' -> '09월', 'ALL' -> '전체')
-      const monthTag = selectedMonth === 'ALL' ? '전체' : `${selectedMonth.slice(5, 7)}월`;
-      const depositNote = `출장여비(${monthTag} 관내)`;
+        const selectedMonth = document.getElementById('month-filter').value;
+        const monthTag = selectedMonth === 'ALL' ? '전체' : `${selectedMonth.slice(5, 7)}월`;
+        const depositNote = `출장여비(${monthTag} 관내)`;
 
-      const custRows = currentAggregated.map(p => ({
-        A: p.name,                  // 거래처명 (출장자명)
-        B: '30:개인',               // 거래처구분 (목록값: 개인)
-        E: '10:계좌이체',            // 입금유형 (목록값: 계좌이체)
-        F: '',                      // 은행 (공란)
-        G: p.name,                  // 예금주명 (출장자명)
-        H: '',                      // 계좌번호 (공란)
-        I: p.finalFee,              // 공급가액 (출장여비)
-        V: depositNote              // 입금명세 ('출장여비(00월 관내)')
-      }));
+        const custRows = currentAggregated.map(p => ({
+          A: p.name,                  // 거래처명 (출장자명)
+          B: '30:개인',               // 거래처구분 (목록값: 개인)
+          E: '10:계좌이체',            // 입금유형 (목록값: 계좌이체)
+          F: '',                      // 은행 (공란)
+          G: p.name,                  // 예금주명 (출장자명)
+          H: '',                      // 계좌번호 (공란)
+          I: p.finalFee,              // 공급가액 (출장여비)
+          V: depositNote              // 입금명세 ('출장여비(00월 관내)')
+        }));
 
-      const blob = await buildEhojoWorkbook(CUST_FORM_B64, custRows, 'V');
-      const suffix = selectedMonth === 'ALL' ? '전체' : selectedMonth;
-      triggerBlobDownload(blob, `거래처_관내출장_${suffix}.xlsx`);
+        const blob = await buildEhojoWorkbook(CUST_FORM_B64, custRows, 'V');
+        const suffix = selectedMonth === 'ALL' ? '전체' : selectedMonth;
+        triggerBlobDownload(blob, `거래처_관내출장_${suffix}.xlsx`);
+      } catch (err) {
+        console.error(err);
+        alert('거래처 엑셀 생성 중 오류가 발생했습니다: ' + err.message);
+      }
     }
   </script>
 </body>
