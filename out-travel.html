@@ -41,6 +41,12 @@
       color: var(--text-main);
     }
 
+    .form-field input:disabled {
+      background: #f1f5f9;
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
+
     .form-field input:focus,
     .form-field select:focus {
       outline: none;
@@ -251,7 +257,7 @@
           <label>차량 이용 구분</label>
           <label class="check-card" for="official-car-chk">
             <input type="checkbox" id="official-car-chk" onchange="recalculateAll()" />
-            <span>공무용 차량 이용 (일비 1/2 감액)</span>
+            <span>공무용 차량 (일비 1/2 · 운임 0원)</span>
           </label>
         </div>
 
@@ -275,9 +281,9 @@
 
       <div class="rule-box">
         <strong>📌 자동 산출 기준 (유동 상황 시 아래 금액칸을 직접 클릭해 수정 가능):</strong><br>
-        • <strong>일비:</strong> 1일 25,000원 (공무용 차량 이용 시 12,500원) × 출장일수<br>
+        • <strong>일비 &amp; 운임:</strong> 일반 1일 25,000원 + 편도 요금×2 / <strong>공무용 차량 이용 시</strong> 일비 12,500원 + <strong>운임 0원(미지급)</strong><br>
         • <strong>식비:</strong> 복귀시각 12:00 이하 <strong>8,500원</strong> / 18:00 이하 <strong>17,000원</strong> / 18:01 이후 <strong>25,000원</strong> (다일 출장은 중간일 25,000원 합산)<br>
-        • <strong>운임:</strong> 편도 요금 입력 시 왕복(×2) 자동 반영 (편도만 청구 시 아래 운임칸 직접 수정)
+        • <strong>숙박비:</strong> 1박 이상 시 지역별 상한액(서울 10만 · 광역시 8만 · 그 외 7만), 직접입력, 0원 중 선택
       </div>
 
       <!-- 비목별 산출 결과 (유동적 직접 수정 가능 텍스트박스) -->
@@ -361,7 +367,6 @@
       if (el) el.value = Number(amount || 0).toLocaleString();
     }
 
-    // 네이버 지도 대중교통 길찾기 새 창 열기
     function openNaverMapRoute() {
       const origin = document.getElementById('origin-input').value.trim() || '수원시의회';
       const dest = document.getElementById('dest-input').value.trim();
@@ -372,14 +377,10 @@
         return;
       }
 
-      // 네이버 지도 길찾기(대중교통) 검색 URL
-      const url = `https://map.naver.com/p/directions/-/-/-/transit?c=13.00,0,0,0,dh&search=${encodeURIComponent(origin + ' ' + dest)}`;
-      // 출발지·도착지 검색 쿼리 방식 (가장 안정적으로 양쪽 입력창에 세팅됨)
       const directUrl = `https://map.naver.com/v5/directions/-/-/-/transit?c=14138000,4478000,12,0,0,0,dh&startName=${encodeURIComponent(origin)}&endName=${encodeURIComponent(dest)}`;
       window.open(directUrl, '_blank', 'noopener');
     }
 
-    // 복귀 시각 기준 당일 식비 계산 (12:00 이하 8,500 / 18:00 이하 17,000 / 18:01 이후 25,000)
     function getLastDayMealFee(endDateObj) {
       const hh = endDateObj.getHours();
       const mm = endDateObj.getMinutes();
@@ -407,15 +408,25 @@
       const startVal = document.getElementById('start-dt').value;
       const endVal = document.getElementById('end-dt').value;
       const isOfficialCar = document.getElementById('official-car-chk').checked;
-      const onewayFare = parseCleanNumber(document.getElementById('oneway-fare').value);
+      const onewayFareInput = document.getElementById('oneway-fare');
+      const onewayFare = parseCleanNumber(onewayFareInput.value);
       const lodgingMode = document.getElementById('lodging-mode').value;
 
-      // 운임 계산 (편도 × 2)
-      const roundTripFare = onewayFare * 2;
-      setFeeBoxValue('fee-fare', roundTripFare);
-      document.getElementById('hint-fare').textContent = onewayFare > 0
-        ? `편도 ${onewayFare.toLocaleString()}원 × 2`
-        : '왕복 기준';
+      // 운임 계산: 공무용 차량 이용 시 편도 요금칸 비활성화 & 운임 0원
+      if (isOfficialCar) {
+        onewayFareInput.disabled = true;
+        onewayFareInput.placeholder = '공무용 차량 이용 (운임 미지급)';
+        setFeeBoxValue('fee-fare', 0);
+        document.getElementById('hint-fare').textContent = '공무용 차량 (0원)';
+      } else {
+        onewayFareInput.disabled = false;
+        onewayFareInput.placeholder = '편도 요금 숫자 입력 (왕복 자동×2)';
+        const roundTripFare = onewayFare * 2;
+        setFeeBoxValue('fee-fare', roundTripFare);
+        document.getElementById('hint-fare').textContent = onewayFare > 0
+          ? `편도 ${onewayFare.toLocaleString()}원 × 2`
+          : '왕복 기준';
+      }
 
       if (!startVal || !endVal) {
         updateTotalDisplay();
@@ -431,7 +442,6 @@
         return;
       }
 
-      // 날짜 차이(박수 / 일수) 계산
       const startDayZero = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
       const endDayZero = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
       const nights = Math.round((endDayZero - startDayZero) / (1000 * 60 * 60 * 24));
@@ -542,7 +552,9 @@
       document.getElementById('start-dt').value = '';
       document.getElementById('end-dt').value = '';
       document.getElementById('official-car-chk').checked = false;
-      document.getElementById('oneway-fare').value = '';
+      const onewayInput = document.getElementById('oneway-fare');
+      onewayInput.disabled = false;
+      onewayInput.value = '';
       document.getElementById('lodging-mode').value = 'none';
       ['fee-daily', 'fee-meal', 'fee-lodging', 'fee-fare'].forEach(id => setFeeBoxValue(id, 0));
       document.getElementById('hint-daily').textContent = '0일';
@@ -554,7 +566,6 @@
       updateTotalDisplay();
     }
 
-    // 페이지 열릴 때 오늘 날짜 기본값(09:00 ~ 18:00) 세팅
     (function initDefaultDateTime() {
       const now = new Date();
       const yyyy = now.getFullYear();
