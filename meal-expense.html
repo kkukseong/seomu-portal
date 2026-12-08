@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>급량비(초과근무 매식비) 정산 - 서무업무 지원 포털</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="common.js"></script>
+  <style>
+    .guide-notice {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-left: 4px solid #2563eb;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      font-size: 0.92rem;
+      color: #1e3a8a;
+      line-height: 1.55;
+    }
+    .condition-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      margin-top: 12px;
+    }
+    .condition-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .condition-box h4 {
+      margin: 0 0 12px 0;
+      font-size: 0.98rem;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .cond-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 0.9rem;
+    }
+    .cond-row:last-child {
+      margin-bottom: 0;
+    }
+    .cond-row label {
+      color: #475569;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .cond-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cond-input-wrap input {
+      width: 96px;
+      padding: 6px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      text-align: right;
+      background: #fff;
+    }
+    .cond-input-wrap input[type="time"] {
+      width: 118px;
+      text-align: center;
+    }
+    .cond-unit {
+      font-size: 0.85rem;
+      color: #64748b;
+      min-width: 34px;
+    }
+    .cond-hint {
+      font-size: 0.8rem;
+      color: #64748b;
+      margin-top: 8px;
+      line-height: 1.45;
+    }
+    .summary-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .kpi-card.highlight {
+      background: #eff6ff;
+      border-color: #93c5fd;
+    }
+    .kpi-label {
+      font-size: 0.85rem;
+      color: #475569;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .kpi-card.highlight .kpi-value {
+      color: #1d4ed8;
+    }
+    .kpi-sub {
+      font-size: 0.82rem;
+      color: #64748b;
+      margin-top: 4px;
+    }
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .filter-group select,
+    .filter-group input {
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.88rem;
+    }
+    .badge-weekday {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #e0e7ff;
+      color: #3730a3;
+    }
+    .badge-holiday {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #fee2e2;
+      color: #991b1b;
+    }
+    .badge-selected {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #dcfce7;
+      color: #166534;
+    }
+    .badge-excluded {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      background: #f1f5f9;
+      color: #64748b;
+    }
+    tr.row-excluded {
+      opacity: 0.58;
+      background-color: #fafafa;
+    }
+    .table-scroll {
+      max-height: 520px;
+      overflow: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+    .table-scroll thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #f1f5f9;
+    }
+  </style>
+</head>
+<body>
+  <header class="portal-header">
+    <div class="header-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon">🏛️</span>
+        <div>
+          <h1>서무업무 지원 포털</h1>
+          <p>의사담당관 · 행정 실무 자동화 도구</p>
+        </div>
+      </a>
+      <nav class="nav-links">
+        <a href="index.html" class="nav-link">홈</a>
+        <a href="local-travel.html" class="nav-link">관내출장</a>
+        <a href="out-travel.html" class="nav-link">관외출장</a>
+        <a href="meal-expense.html" class="nav-link active">급량비</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="page-title-box">
+      <h2>🍱 급량비(초과근무 매식비) 자동 정산</h2>
+      <p>인사랑 초과근무 내역 파일을 업로드하면 평일·주말 기준에 따라 급량비 지급 대상을 자동 산출합니다.</p>
+    </section>
+
+    <!-- 1. 파일 업로드 및 안내 -->
+    <section class="card">
+      <div class="card-header">
+        <h3>1. 초과근무 내역 엑셀 업로드</h3>
+      </div>
+
+      <div class="guide-notice">
+        📌 <strong>인사랑 다운로드 안내:</strong> 인사랑에서 <strong>근무기간은 해당 월 전체</strong>, <strong>결재상태는 결재완료</strong>, <strong>자료구분은 정산</strong>으로 설정 후 조회한 파일을 내려받아 업로드해주세요.
+      </div>
+
+      <div id="drop-zone" class="drop-zone">
+        <div class="drop-icon">📂</div>
+        <p class="drop-main-text">인사랑에서 내려받은 <strong>초과근무목록(.xls / .xlsx)</strong> 파일을 이곳에 끌어다 놓거나 클릭하여 선택하세요</p>
+        <p class="drop-sub-text">파일 이름은 변경하지 않고 그대로 올려도 자동으로 인식됩니다.</p>
+        <input type="file" id="overtime-file-input" accept=".xls,.xlsx" hidden>
+      </div>
+      <div id="file-info-bar" style="display:none; margin-top:12px; font-size:0.9rem; color:#0f172a; font-weight:600;"></div>
+    </section>
+
+    <!-- 2. 급량비 선정 기준 설정 -->
+    <section class="card">
+      <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h3>2. 평일 · 주말 급량비 산정 기준</h3>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="resetDefaultRules()">기본값 초기화</button>
+      </div>
+
+      <div class="condition-grid">
+        <!-- 평일 기준 -->
+        <div class="condition-box">
+          <h4>
+            <span>🏢 평일 초과근무 기준</span>
+            <span class="badge-weekday">평일</span>
+          </h4>
+          <div class="cond-row">
+            <label for="rule-weekday-min">최소 총초과시간</label>
+            <div class="cond-input-wrap">
+              <input type="number" id="rule-weekday-min" value="120" min="0" step="10" onchange="recalculateAll()">
+              <span class="cond-unit">분 이상</span>
+            </div>
+          </div>
+          <div class="cond-row">
+            <label for="rule-weekday-after">석식 기준퇴근시각</label>
+            <div class="cond-input-wrap">
+              <input type="time" id="rule-weekday-after" value="19:00" onchange="recalculateAll()">
+              <span class="cond-unit">이후</span>
+            </div>
+          </div>
+          <div class="cond-row">
+            <label for="rule-weekday-price">평일 매식단가</label>
+            <div class="cond-input-wrap">
+              <input type="number" id="rule-weekday-price" value="9000" min="0" step="500" onchange="recalculateAll()">
+              <span class="cond-unit">원</span>
+            </div>
+          </div>
+          <p class="cond-hint">※ 평일 공제시간(60분)이 차감되기 전 <strong>총초과(분)</strong> 기준입니다. (120분 = 실 인정 60분 이상)</p>
+        </div>
+
+        <!-- 주말(휴일) 기준 -->
+        <div class="condition-box">
+          <h4>
+            <span>🗓️ 주말 · 휴일 근무 기준</span>
+            <span class="badge-holiday">휴일</span>
+          </h4>
+          <div class="cond-row">
+            <label for="rule-holiday-min">최소 총초과시간</label>
+            <div class="cond-input-wrap">
+              <input type="number" id="rule-holiday-min" value="60" min="0" step="10" onchange="recalculateAll()">
+              <span class="cond-unit">분 이상</span>
+            </div>
+          </div>
+          <div class="cond-row">
+            <label for="rule-holiday-lunch">주말(중식) 포함시각</label>
+            <div class="cond-input-wrap">
+              <input type="time" id="rule-holiday-lunch" value="" onchange="recalculateAll()">
+              <span class="cond-unit" style="cursor:pointer; color:#2563eb;" onclick="clearTimeInput('rule-holiday-lunch')">지우기</span>
+            </div>
+          </div>
+          <div class="cond-row">
+            <label for="rule-holiday-dinner">주말(석식) 포함시각</label>
+            <div class="cond-input-wrap">
+              <input type="time" id="rule-holiday-dinner" value="" onchange="recalculateAll()">
+              <span class="cond-unit" style="cursor:pointer; color:#2563eb;" onclick="clearTimeInput('rule-holiday-dinner')">지우기</span>
+            </div>
+          </div>
+          <div class="cond-row">
+            <label for="rule-holiday-price">주말 매식단가</label>
+            <div class="cond-input-wrap">
+              <input type="number" id="rule-holiday-price" value="9000" min="0" step="500" onchange="recalculateAll()">
+              <span class="cond-unit">원</span>
+            </div>
+          </div>
+          <p class="cond-hint">※ 중식·석식 시각을 비워두면 최소 근무시간 이상 전체가 1건 선정되며, 시각(예: 12:00) 입력 시 실제 출·퇴근 시간 내에 해당 시각이 포함된 근무만 선정됩니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 계산 결과 및 엑셀 다운로드 -->
+    <section id="result-section" class="card" style="display:none;">
+      <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <h3>3. 급량비 정산 계산 결과</h3>
+        <button type="button" class="btn btn-primary" onclick="downloadMealResultExcel()">
+          📥 정산결과 엑셀 다운로드 (초과근무목록)
+        </button>
+      </div>
+
+      <div class="summary-kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">지급 대상 인원 수 (실인원)</div>
+          <div class="kpi-value" id="kpi-person-count">0명</div>
+          <div class="kpi-sub" id="kpi-total-rows">전체 조회 0건 중</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">평일 급량비</div>
+          <div class="kpi-value" id="kpi-weekday-summary">0건 / 0원</div>
+          <div class="kpi-sub" id="kpi-weekday-unit">단가 9,000원 기준</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">주말(휴일) 급량비</div>
+          <div class="kpi-value" id="kpi-holiday-summary">0건 / 0원</div>
+          <div class="kpi-sub" id="kpi-holiday-unit">단가 9,000원 기준</div>
+        </div>
+        <div class="kpi-card highlight">
+          <div class="kpi-label">급량비 총액 (총 건수)</div>
+          <div class="kpi-value" id="kpi-grand-total">0원</div>
+          <div class="kpi-sub" id="kpi-grand-count">총 0건 선정</div>
+        </div>
+      </div>
+
+      <div class="toolbar-row">
+        <div class="filter-group">
+          <select id="filter-status" onchange="renderDetailTable()">
+            <option value="selected">선정 대상만 보기</option>
+            <option value="all">전체 근무내역 보기</option>
+            <option value="excluded">제외 내역만 보기</option>
+          </select>
+          <select id="filter-daytype" onchange="renderDetailTable()">
+            <option value="all">평일 · 주말 전체</option>
+            <option value="평일">평일만</option>
+            <option value="휴일">주말(휴일)만</option>
+          </select>
+          <input type="text" id="filter-search" placeholder="성명 또는 부서 검색..." oninput="renderDetailTable()">
+        </div>
+        <div style="font-size:0.84rem; color:#64748b;">
+          ※ 체크박스를 눌러 개별 근무건의 대상 여부를 수동으로 변경할 수 있습니다.
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:54px; text-align:center;">대상</th>
+              <th style="width:56px; text-align:center;">No.</th>
+              <th>근무일자</th>
+              <th>구분</th>
+              <th>부서</th>
+              <th>직급</th>
+              <th>성명</th>
+              <th>출근(실제)</th>
+              <th>퇴근(실제)</th>
+              <th style="text-align:right;">총초과(분)</th>
+              <th style="text-align:right;">제외(분)</th>
+              <th style="text-align:right;">수당시간(분)</th>
+              <th style="text-align:center;">인정건수</th>
+              <th style="text-align:right;">지급액</th>
+            </tr>
+          </thead>
+          <tbody id="detail-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let rawOvertimeRows = [];
+    let currentFileName = '';
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const dropZone = document.getElementById('drop-zone');
+      const fileInput = document.getElementById('overtime-file-input');
+
+      dropZone.addEventListener('click', () => fileInput.click());
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+      });
+      dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleOvertimeFile(e.dataTransfer.files[0]);
+        }
+      });
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleOvertimeFile(e.target.files[0]);
+        }
+      });
+    });
+
+    function clearTimeInput(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.value = '';
+        recalculateAll();
+      }
+    }
+
+    function resetDefaultRules() {
+      document.getElementById('rule-weekday-min').value = 120;
+      document.getElementById('rule-weekday-after').value = '19:00';
+      document.getElementById('rule-weekday-price').value = 9000;
+      document.getElementById('rule-holiday-min').value = 60;
+      document.getElementById('rule-holiday-lunch').value = '';
+      document.getElementById('rule-holiday-dinner').value = '';
+      document.getElementById('rule-holiday-price').value = 9000;
+      recalculateAll();
+    }
+
+    function normalizeHHMM(val) {
+      if (val === null || val === undefined || val === '') return '';
+      if (val instanceof Date && !isNaN(val.getTime())) {
+        return `${String(val.getHours()).padStart(2, '0')}:${String(val.getMinutes()).padStart(2, '0')}`;
+      }
+      if (typeof val === 'number') {
+        const totalMins = Math.round((val % 1) * 24 * 60);
+        const hh = Math.floor(totalMins / 60) % 24;
+        const mm = totalMins % 60;
+        return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+      }
+      const str = String(val).trim();
+      const m = str.match(/(\d{1,2}):(\d{2})/);
+      if (m) {
+        return `${String(Number(m[1])).padStart(2, '0')}:${m[2]}`;
+      }
+      return str;
+    }
+
+    function timeStrToMinutes(hhmm) {
+      if (!hhmm) return null;
+      const m = String(hhmm).match(/^(\d{1,2}):(\d{2})/);
+      if (!m) return null;
+      return Number(m[1]) * 60 + Number(m[2]);
+    }
+
+    function normalizeWorkDate(val) {
+      if (!val) return '';
+      if (val instanceof Date && !isNaN(val.getTime())) {
+        const y = val.getFullYear();
+        const m = String(val.getMonth() + 1).padStart(2, '0');
+        const d = String(val.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+      if (typeof val === 'number') {
+        const p = XLSX.SSF.parse_date_code(val);
+        if (p) {
+          return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
+        }
+      }
+      return String(val).trim().slice(0, 10);
+    }
+
+    function handleOvertimeFile(file) {
+      currentFileName = file.name;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array', cellDates: false });
+
+          // '근무내역' 또는 '초과근무목록' 시트가 있으면 우선 선택, 없으면 첫 번째 시트 사용
+          let targetSheetName = workbook.SheetNames.find(n => ['근무내역', '초과근무목록'].includes(n.trim())) || workbook.SheetNames[0];
+          const sheet = workbook.Sheets[targetSheetName];
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+          parseOvertimeRows(rows);
+        } catch (err) {
+          console.error(err);
+          alert('엑셀 파일을 읽는 중 오류가 발생했습니다: ' + err.message);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function parseOvertimeRows(rows) {
+      if (!Array.isArray(rows) || rows.length === 0) {
+        alert('엑셀 파일에 데이터가 없습니다.');
+        return;
+      }
+
+      // 헤더 행 탐색 ('근무일자', '성명', '총초과(분)' 포함 행)
+      let headerIdx = rows.findIndex(r =>
+        Array.isArray(r) &&
+        r.some(c => String(c || '').trim() === '근무일자') &&
+        r.some(c => String(c || '').trim() === '성명')
+      );
+
+      if (headerIdx === -1) {
+        alert('인사랑 초과근무 내역 양식을 인식하지 못했습니다. [근무일자, 성명, 총초과(분)] 열이 포함되어 있는지 확인해 주세요.');
+        return;
+      }
+
+      const headers = rows[headerIdx].map(h => String(h || '').trim());
+      const colMap = {
+        workDate: headers.indexOf('근무일자'),
+        dept: headers.indexOf('부서'),
+        rank: headers.indexOf('직급'),
+        name: headers.indexOf('성명'),
+        birth: headers.indexOf('생년월일'),
+        workType: headers.indexOf('근무형태'),
+        onSite: headers.indexOf('현업여부'),
+        dayType: headers.indexOf('휴일구분'),
+        dataType: headers.indexOf('자료구분'),
+        approval: headers.indexOf('결재상태'),
+        baseIn: headers.indexOf('출근(기본)'),
+        baseOut: headers.indexOf('퇴근(기본)'),
+        reqIn: headers.indexOf('출근(신청)'),
+        reqOut: headers.indexOf('퇴근(신청)'),
+        actIn: headers.indexOf('출근(실제)'),
+        actOut: headers.indexOf('퇴근(실제)'),
+        totalMin: headers.indexOf('총초과(분)'),
+        deductMin: headers.indexOf('제외(분)')
+      };
+
+      const parsed = [];
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (!Array.isArray(r)) continue;
+
+        const name = String(r[colMap.name] || '').trim();
+        const workDate = normalizeWorkDate(r[colMap.workDate]);
+        if (!name || !workDate) continue;
+
+        const totalMin = Number(r[colMap.totalMin]) || 0;
+        const deductMin = colMap.deductMin !== -1 ? (Number(r[colMap.deductMin]) || 0) : 0;
+        const allowanceMin = Math.max(0, totalMin - deductMin);
+
+        parsed.push({
+          rowIdx: i,
+          workDate,
+          dept: colMap.dept !== -1 ? String(r[colMap.dept] || '').trim() : '',
+          rank: colMap.rank !== -1 ? String(r[colMap.rank] || '').trim() : '',
+          name,
+          birth: colMap.birth !== -1 ? String(r[colMap.birth] || '').trim() : '',
+          workType: colMap.workType !== -1 ? String(r[colMap.workType] || '').trim() : '',
+          onSite: colMap.onSite !== -1 ? String(r[colMap.onSite] || '').trim() : '',
+          dayType: colMap.dayType !== -1 ? String(r[colMap.dayType] || '').trim() : '평일',
+          dataType: colMap.dataType !== -1 ? String(r[colMap.dataType] || '').trim() : '',
+          approval: colMap.approval !== -1 ? String(r[colMap.approval] || '').trim() : '',
+          baseIn: colMap.baseIn !== -1 ? normalizeHHMM(r[colMap.baseIn]) : '',
+          baseOut: colMap.baseOut !== -1 ? normalizeHHMM(r[colMap.baseOut]) : '',
+          reqIn: colMap.reqIn !== -1 ? normalizeHHMM(r[colMap.reqIn]) : '',
+          reqOut: colMap.reqOut !== -1 ? normalizeHHMM(r[colMap.reqOut]) : '',
+          actIn: colMap.actIn !== -1 ? normalizeHHMM(r[colMap.actIn]) : '',
+          actOut: colMap.actOut !== -1 ? normalizeHHMM(r[colMap.actOut]) : '',
+          totalMin,
+          deductMin,
+          allowanceMin,
+          mealCount: 0,
+          manualOverride: null // 사용자가 체크박스를 수동 조작한 경우 0 또는 1 저장
+        });
+      }
+
+      rawOvertimeRows = parsed;
+
+      const infoBar = document.getElementById('file-info-bar');
+      infoBar.style.display = 'block';
+      infoBar.textContent = `✅ 업로드 완료: ${currentFileName} (총 ${rawOvertimeRows.length}건 로드됨)`;
+
+      document.getElementById('result-section').style.display = 'block';
+      recalculateAll(true);
+    }
+
+    function evaluateRowMealCount(item, rules) {
+      const isHoliday = item.dayType === '휴일' || item.dayType === '주말';
+      const inMin = timeStrToMinutes(item.actIn);
+      let outMin = timeStrToMinutes(item.actOut);
+
+      // 비정상 미타각(00:00 출근) 예외 처리
+      const hasValidClock = inMin !== null && outMin !== null && !(item.actIn === '00:00' && outMin < 360);
+      if (hasValidClock && outMin < inMin) {
+        outMin += 1440; // 자정 넘김 보정
+      }
+
+      if (!isHoliday) {
+        // 평일 판정: 총초과(분) >= 기준분 AND 퇴근(실제) >= 기준시각
+        if (item.totalMin < rules.weekdayMin) return 0;
+        if (rules.weekdayAfterMin !== null) {
+          if (!hasValidClock || outMin < rules.weekdayAfterMin) return 0;
+        }
+        return 1;
+      } else {
+        // 주말(휴일) 판정: 최소 총초과(분) 충족 필수
+        if (item.totalMin < rules.holidayMin) return 0;
+
+        const hasLunchRule = rules.holidayLunchMin !== null;
+        const hasDinnerRule = rules.holidayDinnerMin !== null;
+
+        // 중식·석식 시각 조건이 둘 다 비어 있으면 최소 근무시간 충족 시 1건 인정
+        if (!hasLunchRule && !hasDinnerRule) {
+          return 1;
+        }
+
+        if (!hasValidClock) return 0;
+
+        let count = 0;
+        if (hasLunchRule && inMin <= rules.holidayLunchMin && rules.holidayLunchMin <= outMin) {
+          count += 1;
+        }
+        if (hasDinnerRule && inMin <= rules.holidayDinnerMin && rules.holidayDinnerMin <= outMin) {
+          count += 1;
+        }
+        return count;
+      }
+    }
+
+    function recalculateAll(resetManual = false) {
+      if (rawOvertimeRows.length === 0) return;
+
+      const rules = {
+        weekdayMin: Number(document.getElementById('rule-weekday-min').value) || 0,
+        weekdayAfterMin: timeStrToMinutes(document.getElementById('rule-weekday-after').value),
+        weekdayPrice: Number(document.getElementById('rule-weekday-price').value) || 0,
+        holidayMin: Number(document.getElementById('rule-holiday-min').value) || 0,
+        holidayLunchMin: timeStrToMinutes(document.getElementById('rule-holiday-lunch').value),
+        holidayDinnerMin: timeStrToMinutes(document.getElementById('rule-holiday-dinner').value),
+        holidayPrice: Number(document.getElementById('rule-holiday-price').value) || 0
+      };
+
+      let weekdayCount = 0;
+      let holidayCount = 0;
+      const uniquePeople = new Set();
+
+      rawOvertimeRows.forEach(item => {
+        if (resetManual) item.manualOverride = null;
+
+        const autoCount = evaluateRowMealCount(item, rules);
+        item.mealCount = (item.manualOverride !== null) ? item.manualOverride : autoCount;
+
+        if (item.mealCount > 0) {
+          const personKey = `${item.name}_${item.birth}_${item.dept}`;
+          uniquePeople.add(personKey);
+
+          const isHoliday = item.dayType === '휴일' || item.dayType === '주말';
+          if (isHoliday) {
+            holidayCount += item.mealCount;
+          } else {
+            weekdayCount += item.mealCount;
+          }
+        }
+      });
+
+      const weekdayAmount = weekdayCount * rules.weekdayPrice;
+      const holidayAmount = holidayCount * rules.holidayPrice;
+      const grandCount = weekdayCount + holidayCount;
+      const grandAmount = weekdayAmount + holidayAmount;
+
+      document.getElementById('kpi-person-count').textContent = `${uniquePeople.size.toLocaleString()}명`;
+      document.getElementById('kpi-total-rows').textContent = `전체 근무기록 ${rawOvertimeRows.length.toLocaleString()}건 중 대상자`;
+
+      document.getElementById('kpi-weekday-summary').textContent = `${weekdayCount.toLocaleString()}건 / ${weekdayAmount.toLocaleString()}원`;
+      document.getElementById('kpi-weekday-unit').textContent = `단가 ${rules.weekdayPrice.toLocaleString()}원 기준`;
+
+      document.getElementById('kpi-holiday-summary').textContent = `${holidayCount.toLocaleString()}건 / ${holidayAmount.toLocaleString()}원`;
+      document.getElementById('kpi-holiday-unit').textContent = `단가 ${rules.holidayPrice.toLocaleString()}원 기준`;
+
+      document.getElementById('kpi-grand-total').textContent = `${grandAmount.toLocaleString()}원`;
+      document.getElementById('kpi-grand-count').textContent = `총 ${grandCount.toLocaleString()}건 (평일 ${weekdayCount} + 주말 ${holidayCount})`;
+
+      renderDetailTable();
+    }
+
+    function toggleRowManual(index, checked) {
+      const item = rawOvertimeRows[index];
+      if (!item) return;
+      item.manualOverride = checked ? 1 : 0;
+      recalculateAll(false);
+    }
+
+    function renderDetailTable() {
+      const tbody = document.getElementById('detail-tbody');
+      const statusFilter = document.getElementById('filter-status').value;
+      const dayTypeFilter = document.getElementById('filter-daytype').value;
+      const keyword = document.getElementById('filter-search').value.trim().toLowerCase();
+
+      const weekdayPrice = Number(document.getElementById('rule-weekday-price').value) || 0;
+      const holidayPrice = Number(document.getElementById('rule-holiday-price').value) || 0;
+
+      const filtered = rawOvertimeRows
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => {
+          if (statusFilter === 'selected' && item.mealCount <= 0) return false;
+          if (statusFilter === 'excluded' && item.mealCount > 0) return false;
+          if (dayTypeFilter !== 'all' && item.dayType !== dayTypeFilter) return false;
+          if (keyword && !item.name.toLowerCase().includes(keyword) && !item.dept.toLowerCase().includes(keyword)) {
+            return false;
+          }
+          return true;
+        });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="14" style="text-align:center; padding:28px; color:#64748b;">조건에 해당하는 근무 내역이 없습니다.</td></tr>`;
+        return;
+      }
+
+      let displaySeq = 0;
+      tbody.innerHTML = filtered.map(({ item, idx }) => {
+        const isSelected = item.mealCount > 0;
+        if (isSelected) displaySeq++;
+        const isHoliday = item.dayType === '휴일' || item.dayType === '주말';
+        const rowAmount = item.mealCount * (isHoliday ? holidayPrice : weekdayPrice);
+
+        return `
+          <tr class="${isSelected ? '' : 'row-excluded'}">
+            <td style="text-align:center;">
+              <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleRowManual(${idx}, this.checked)">
+            </td>
+            <td style="text-align:center;">${isSelected ? displaySeq : '-'}</td>
+            <td>${item.workDate}</td>
+            <td><span class="${isHoliday ? 'badge-holiday' : 'badge-weekday'}">${item.dayType}</span></td>
+            <td>${item.dept}</td>
+            <td>${item.rank}</td>
+            <td><strong>${item.name}</strong></td>
+            <td>${item.actIn}</td>
+            <td>${item.actOut}</td>
+            <td style="text-align:right;">${item.totalMin.toLocaleString()}</td>
+            <td style="text-align:right;">${item.deductMin.toLocaleString()}</td>
+            <td style="text-align:right;">${item.allowanceMin.toLocaleString()}</td>
+            <td style="text-align:center;">
+              ${isSelected ? `<span class="badge-selected">${item.mealCount}건</span>` : `<span class="badge-excluded">제외</span>`}
+            </td>
+            <td style="text-align:right; font-weight:600;">${rowAmount > 0 ? rowAmount.toLocaleString() + '원' : '-'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // 첨부된 '매식비 지급 내역' 파일의 시트2('초과근무목록')와 동일한 구조로 엑셀 다운로드
+    function downloadMealResultExcel() {
+      const selectedRows = [];
+      rawOvertimeRows.forEach(item => {
+        if (item.mealCount > 0) {
+          // 1건이면 1행, 주말 중식+석식 모두 해당(2건)이면 2행으로 반영하여 총 건수와 행 수 일치
+          for (let k = 0; k < item.mealCount; k++) {
+            selectedRows.push(item);
+          }
+        }
+      });
+
+      if (selectedRows.length === 0) {
+        alert('선정된 급량비 지급 대상 내역이 없습니다.');
+        return;
+      }
+
+      const headers = [
+        'No.', '근무일자', '부서', '직급', '성명', '생년월일',
+        '근무형태', '현업여부', '휴일구분', '자료구분', '결재상태',
+        '출근(기본)', '퇴근(기본)', '출근(신청)', '퇴근(신청)',
+        '출근(실제)', '퇴근(실제)', '총초과(분)', '제외(분)', '수당시간(분)',
+        '매식대상', selectedRows.length
+      ];
+
+      const aoa = [headers];
+      selectedRows.forEach((item, idx) => {
+        aoa.push([
+          idx + 1,
+          item.workDate,
+          item.dept,
+          item.rank,
+          item.name,
+          item.birth,
+          item.workType,
+          item.onSite,
+          item.dayType,
+          item.dataType,
+          item.approval,
+          item.baseIn,
+          item.baseOut,
+          item.reqIn,
+          item.reqOut,
+          item.actIn,
+          item.actOut,
+          item.totalMin,
+          item.deductMin,
+          item.allowanceMin,
+          '',
+          ''
+        ]);
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+      ws['!cols'] = [
+        { wch: 6 },  // No.
+        { wch: 12 }, // 근무일자
+        { wch: 14 }, // 부서
+        { wch: 22 }, // 직급
+        { wch: 10 }, // 성명
+        { wch: 10 }, // 생년월일
+        { wch: 14 }, // 근무형태
+        { wch: 10 }, // 현업여부
+        { wch: 10 }, // 휴일구분
+        { wch: 10 }, // 자료구분
+        { wch: 10 }, // 결재상태
+        { wch: 11 }, // 출근(기본)
+        { wch: 11 }, // 퇴근(기본)
+        { wch: 11 }, // 출근(신청)
+        { wch: 11 }, // 퇴근(신청)
+        { wch: 11 }, // 출근(실제)
+        { wch: 11 }, // 퇴근(실제)
+        { wch: 12 }, // 총초과(분)
+        { wch: 10 }, // 제외(분)
+        { wch: 13 }, // 수당시간(분)
+        { wch: 10 }, // 매식대상
+        { wch: 8 }   // 총건수 표기열
+      ];
+
+      XLSX.utils.book_append_sheet(wb, ws, '초과근무목록');
+
+      const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
+      // 데이터 첫 행의 연·월 추출 (예: 2026-11-02 -> 2026년_11월)
+      const ymMatch = String(selectedRows[0].workDate || '').match(/^(\d{4})-(\d{2})/);
+      const periodLabel = ymMatch ? `${ymMatch[1]}년_${ymMatch[2]}월` : new Date().toISOString().slice(0, 7);
+
+      triggerBlobDownload(blob, `매식비_정산결과_초과근무목록_${periodLabel}.xlsx`);
+    }
+  </script>
+</body>
+</html>
