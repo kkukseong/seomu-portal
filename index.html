@@ -7,6 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- 암호화된 엑셀(.xlsx) 브라우저 내 직접 복호화 라이브러리 -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-populate@1.21.0/browser/xlsx-populate.min.js"></script>
   <style>
     :root {
       --primary: #1e3a8a;
@@ -312,7 +314,7 @@
       color: var(--text-sub);
     }
 
-    select, input[type="text"] {
+    select, input[type="text"], input[type="password"] {
       padding: 7px 11px;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
@@ -322,7 +324,7 @@
       color: var(--text-main);
     }
 
-    select:focus, input[type="text"]:focus {
+    select:focus, input[type="text"]:focus, input[type="password"]:focus {
       outline: none;
       border-color: var(--primary);
       box-shadow: 0 0 0 2px rgba(30, 58, 138, 0.12);
@@ -508,10 +510,11 @@
       flex-wrap: wrap;
       gap: 10px;
       background: #f0fdf4;
-      border: 1px solid #bbf7d0;
-      border-radius: 10px;
-      padding: 12px 16px;
+      border: 2px dashed #86efac;
+      border-radius: 12px;
+      padding: 14px 16px;
       margin-bottom: 14px;
+      transition: background 0.15s;
     }
 
     .master-upload-info {
@@ -539,6 +542,63 @@
     .acct-input {
       width: 200px;
       font-variant-numeric: tabular-nums;
+    }
+
+    /* 비밀번호 입력 모달 */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.show {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 24px;
+      width: 100%;
+      max-width: 380px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+    }
+
+    .modal-box h3 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .modal-box p {
+      font-size: 0.84rem;
+      color: var(--text-sub);
+      margin-bottom: 14px;
+    }
+
+    .modal-box input[type="password"] {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      margin-bottom: 8px;
+    }
+
+    .modal-error {
+      color: #dc2626;
+      font-size: 0.8rem;
+      margin-bottom: 12px;
+      min-height: 18px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
     }
 
     @media (max-width: 640px) {
@@ -613,7 +673,7 @@
 
           <div class="rule-box">
             <strong>📌 자동 정산 및 보안 처리 원칙:</strong><br>
-            1. <strong>무저장 로컬 처리:</strong> 업로드된 파일과 계좌정보는 서버나 브라우저 저장소에 저장되지 않고, 창을 닫으면 즉시 소멸합니다.<br>
+            1. <strong>무저장 로컬 처리:</strong> 업로드된 파일·비밀번호·계좌정보는 서버나 브라우저 저장소에 저장되지 않고, 창을 닫으면 즉시 소멸합니다.<br>
             2. <strong>대상 추출 및 상한 보정:</strong> <code>결재완료</code> &amp; <code>여비 &gt; 0</code> 건만 추출하며, 동일자 2회 이상 출장은 일일 <strong>최대 20,000원</strong> 상한을 적용합니다.<br>
             3. <strong>e호조 서식 자동 생성:</strong> <code>여비상세(TravalBackForm_2.0)</code>와 <code>거래처(CustForm_2.0)</code> 표준 코드 및 계좌정보가 자동 반영됩니다.
           </div>
@@ -698,18 +758,18 @@
           <!-- 출장자별 계좌 마스터 연동 영역 -->
           <div class="account-section">
             <div class="section-subtitle">
-              <span>🏦 출장자별 지급 계좌 매칭 <small style="font-weight: 500; color: var(--text-sub);">(계좌 마스터 엑셀 업로드 또는 직접 선택·입력)</small></span>
+              <span>🏦 출장자별 지급 계좌 매칭 <small style="font-weight: 500; color: var(--text-sub);">(암호 걸린 계좌 마스터 엑셀 그대로 드래그 가능)</small></span>
             </div>
 
             <div class="master-upload-bar" id="master-drop-zone">
               <div class="master-upload-info">
                 <strong>🔐 직원 계좌 마스터 파일 일괄 매칭</strong>
                 <span id="master-status" class="master-status-badge" style="display: none;"></span><br>
-                평소 비밀번호를 걸어 PC에 보관 중인 마스터 파일을 <strong>암호 해제 상태로 임시 저장 후 업로드</strong>하면 아래 계좌가 자동 채워집니다.
+                비밀번호가 설정된 마스터 엑셀(.xlsx)을 <strong>그대로 드래그하거나 선택</strong>하면 비밀번호 입력 후 자동 매칭됩니다.
               </div>
               <div class="btn-group">
                 <button type="button" class="btn btn-outline btn-sm" onclick="downloadMasterTemplate()">📄 계좌 마스터 양식 받기</button>
-                <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('master-excel-input').click()">📂 계좌 마스터 파일 올리기</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('master-excel-input').click()">📂 마스터 파일 올리기</button>
                 <input type="file" id="master-excel-input" accept=".xlsx,.xls,.csv" style="display: none;" onchange="handleMasterFileSelect(event)" />
               </div>
             </div>
@@ -746,6 +806,20 @@
     </section>
   </main>
 
+  <!-- 암호화된 엑셀 비밀번호 입력 모달 -->
+  <div class="modal-backdrop" id="pw-modal">
+    <div class="modal-box">
+      <h3>🔒 암호화된 엑셀 파일 잠금 해제</h3>
+      <p id="pw-modal-desc">계좌 마스터 파일의 열기 비밀번호를 입력해 주세요. 입력된 비밀번호는 저장되지 않습니다.</p>
+      <input type="password" id="excel-password-input" placeholder="비밀번호 입력 후 Enter" onkeydown="if(event.key==='Enter') submitExcelPassword()" />
+      <div class="modal-error" id="pw-modal-error"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closePasswordModal()">취소</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitExcelPassword()">잠금 해제 및 불러오기</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // ==========================================
     // 0. CustForm_2.0 은행코드_참고자료 전체 목록 (77개)
@@ -770,18 +844,16 @@
       '294:우리투자증권'
     ];
 
-    // 메모리 내 계좌 맵 (브라우저 localStorage 미사용 -> 새로고침/종료 시 완전 소멸)
-    // key: 식별번호 또는 성명, value: { bank: '011:농협은행', accountNum: '302...' }
     let memoryAccountById = new Map();
     let memoryAccountByName = new Map();
-    let sessionAccountEdits = new Map(); // 화면에서 직접 수정한 값 유지용 (메모리 전용)
+    let sessionAccountEdits = new Map();
+    let pendingEncryptedBuffer = null;
 
     function normalizeBankCode(rawBank) {
       const clean = String(rawBank || '').trim();
       if (!clean) return '';
       if (EHOJO_BANK_CODES.includes(clean)) return clean;
 
-      // '011'처럼 코드만 적었거나 '농협은행', '농협', '국민'처럼 은행명만 적은 경우 자동 매칭
       const byPrefix = EHOJO_BANK_CODES.find(item => item.startsWith(clean + ':'));
       if (byPrefix) return byPrefix;
 
@@ -793,18 +865,18 @@
     // 계좌 마스터 표준 양식 다운로드
     function downloadMasterTemplate() {
       const headers = ['출장자명', '식별번호', '은행', '계좌번호'];
-      const sampleRow1 = ['홍길동', 'A1234567', '011:농협은행', '3021234567890'];
-      const sampleRow2 = ['김영희', 'B7654321', '004:국민은행', '12345601123456'];
-
-      // 현재 업로드된 출장자가 있으면 그 명단을 바로 채워서 내려줌
       const aoa = [headers];
+
       if (currentAggregated && currentAggregated.length > 0) {
         currentAggregated.forEach(p => {
           const acct = getPersonAccount(p);
           aoa.push([p.name, p.empId, acct.bank || '', acct.accountNum || '']);
         });
       } else {
-        aoa.push(sampleRow1, sampleRow2);
+        aoa.push(
+          ['홍길동', 'A1234567', '011:농협은행', '3021234567890'],
+          ['김영희', 'B7654321', '004:국민은행', '12345601123456']
+        );
       }
 
       const wb = XLSX.utils.book_new();
@@ -815,7 +887,6 @@
         if (ws[`D${r}`]) ws[`D${r}`].z = '@';
       }
 
-      // 은행코드 참고 시트도 함께 넣어 드롭다운 지원
       const bankSheetData = [['은행코드'], ...EHOJO_BANK_CODES.map(b => [b])];
       const wsBank = XLSX.utils.aoa_to_sheet(bankSheetData);
 
@@ -835,65 +906,127 @@
       triggerBlobDownload(blob, '직원계좌_마스터양식.xlsx');
     }
 
-    // 계좌 마스터 파일 읽기
+    // 암호화 파일 여부 확인 (OLE2 Compound File 시그니처: D0 CF 11 E0 A1 B1 1A E1)
+    function isOleEncryptedFile(uint8Arr) {
+      if (!uint8Arr || uint8Arr.length < 8) return false;
+      return uint8Arr[0] === 0xD0 && uint8Arr[1] === 0xCF &&
+             uint8Arr[2] === 0x11 && uint8Arr[3] === 0xE0;
+    }
+
+    function parseMasterWorkbookRows(rows) {
+      const headerIdx = rows.findIndex(r =>
+        Array.isArray(r) &&
+        r.some(c => ['출장자명', '성명', '이름', '출장자'].includes(String(c).trim())) &&
+        r.some(c => ['계좌번호', '계좌'].includes(String(c).trim()))
+      );
+
+      if (headerIdx === -1) {
+        alert('계좌 마스터 양식을 인식하지 못했습니다. [출장자명, 식별번호, 은행, 계좌번호] 열이 포함되어 있는지 확인해 주세요.');
+        return;
+      }
+
+      const headers = rows[headerIdx].map(h => String(h).trim());
+      const idxName = headers.findIndex(h => ['출장자명', '성명', '이름', '출장자'].includes(h));
+      const idxId = headers.findIndex(h => ['식별번호', '사번'].includes(h));
+      const idxBank = headers.findIndex(h => ['은행', '은행명', '은행코드'].includes(h));
+      const idxAcct = headers.findIndex(h => ['계좌번호', '계좌'].includes(h));
+
+      memoryAccountById.clear();
+      memoryAccountByName.clear();
+      sessionAccountEdits.clear();
+
+      let loadedCount = 0;
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const r = rows[i];
+        const name = String(r[idxName] || '').trim();
+        const empId = idxId !== -1 ? String(r[idxId] || '').trim() : '';
+        const bank = idxBank !== -1 ? normalizeBankCode(r[idxBank]) : '';
+        const accountNum = String(r[idxAcct] || '').replace(/[^0-9]/g, '');
+
+        if (!name && !empId) continue;
+        if (!bank && !accountNum) continue;
+
+        const record = { bank, accountNum };
+        if (empId) memoryAccountById.set(empId, record);
+        if (name) memoryAccountByName.set(name, record);
+        loadedCount++;
+      }
+
+      const statusEl = document.getElementById('master-status');
+      statusEl.textContent = `✅ 마스터 ${loadedCount}명 로드 완료 (메모리 전용)`;
+      statusEl.style.display = 'inline-block';
+
+      renderAccountInputs();
+    }
+
+    function openPasswordModal(arrayBuffer) {
+      pendingEncryptedBuffer = arrayBuffer;
+      document.getElementById('excel-password-input').value = '';
+      document.getElementById('pw-modal-error').textContent = '';
+      document.getElementById('pw-modal').classList.add('show');
+      setTimeout(() => document.getElementById('excel-password-input').focus(), 50);
+    }
+
+    function closePasswordModal() {
+      pendingEncryptedBuffer = null;
+      document.getElementById('excel-password-input').value = '';
+      document.getElementById('pw-modal').classList.remove('show');
+    }
+
+    async function submitExcelPassword() {
+      const pw = document.getElementById('excel-password-input').value;
+      const errEl = document.getElementById('pw-modal-error');
+      if (!pw) {
+        errEl.textContent = '비밀번호를 입력해 주세요.';
+        return;
+      }
+      if (!pendingEncryptedBuffer) return;
+
+      try {
+        if (typeof XlsxPopulate === 'undefined') {
+          errEl.textContent = '복호화 모듈을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.';
+          return;
+        }
+        const workbook = await XlsxPopulate.fromDataAsync(pendingEncryptedBuffer, { password: pw });
+        const sheet = workbook.sheet(0);
+        const usedRange = sheet.usedRange();
+        const rows = usedRange ? usedRange.value() : [];
+
+        closePasswordModal();
+        parseMasterWorkbookRows(rows);
+      } catch (err) {
+        console.error(err);
+        errEl.textContent = '비밀번호가 일치하지 않거나 지원하지 않는 암호화 방식입니다.';
+        document.getElementById('excel-password-input').select();
+      }
+    }
+
+    // 계좌 마스터 파일 읽기 (일반 + 암호화 모두 지원)
     function handleMasterFileSelect(e) {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
 
       const reader = new FileReader();
       reader.onload = function (evt) {
+        const arrayBuffer = evt.target.result;
+        const uint8Arr = new Uint8Array(arrayBuffer);
+
+        // .xlsx 파일이 OLE2 컨테이너로 감싸져 있으면 열기 비밀번호가 설정된 파일임
+        if (file.name.toLowerCase().endsWith('.xlsx') && isOleEncryptedFile(uint8Arr)) {
+          e.target.value = '';
+          openPasswordModal(arrayBuffer);
+          return;
+        }
+
         try {
-          const data = new Uint8Array(evt.target.result);
-          const workbook = XLSX.read(data, { type: 'array' });
+          const workbook = XLSX.read(uint8Arr, { type: 'array' });
           const sheet = workbook.Sheets[workbook.SheetNames[0]];
           const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
-
-          const headerIdx = rows.findIndex(r =>
-            Array.isArray(r) &&
-            r.some(c => ['출장자명', '성명', '이름', '출장자'].includes(String(c).trim())) &&
-            r.some(c => ['계좌번호', '계좌'].includes(String(c).trim()))
-          );
-
-          if (headerIdx === -1) {
-            alert('계좌 마스터 양식을 인식하지 못했습니다. [출장자명, 식별번호, 은행, 계좌번호] 열이 포함되어 있는지 확인해 주세요.');
-            return;
-          }
-
-          const headers = rows[headerIdx].map(h => String(h).trim());
-          const idxName = headers.findIndex(h => ['출장자명', '성명', '이름', '출장자'].includes(h));
-          const idxId = headers.findIndex(h => ['식별번호', '사번'].includes(h));
-          const idxBank = headers.findIndex(h => ['은행', '은행명', '은행코드'].includes(h));
-          const idxAcct = headers.findIndex(h => ['계좌번호', '계좌'].includes(h));
-
-          memoryAccountById.clear();
-          memoryAccountByName.clear();
-          sessionAccountEdits.clear();
-
-          let loadedCount = 0;
-          for (let i = headerIdx + 1; i < rows.length; i++) {
-            const r = rows[i];
-            const name = String(r[idxName] || '').trim();
-            const empId = idxId !== -1 ? String(r[idxId] || '').trim() : '';
-            const bank = idxBank !== -1 ? normalizeBankCode(r[idxBank]) : '';
-            const accountNum = String(r[idxAcct] || '').replace(/[^0-9]/g, '');
-
-            if (!name && !empId) continue;
-            if (!bank && !accountNum) continue;
-
-            const record = { bank, accountNum };
-            if (empId) memoryAccountById.set(empId, record);
-            if (name) memoryAccountByName.set(name, record);
-            loadedCount++;
-          }
-
-          const statusEl = document.getElementById('master-status');
-          statusEl.textContent = `✅ 마스터 ${loadedCount}명 로드 완료 (메모리 전용)`;
-          statusEl.style.display = 'inline-block';
-
-          renderAccountInputs();
+          parseMasterWorkbookRows(rows);
         } catch (err) {
           console.error(err);
-          alert('계좌 마스터 파일을 읽을 수 없습니다. 파일에 열기 비밀번호가 설정되어 있다면 암호를 해제한 뒤 올려주세요.');
+          // 암호화된 파일일 가능성이 있으면 비밀번호 모달로 전환
+          openPasswordModal(arrayBuffer);
         } finally {
           e.target.value = '';
         }
