@@ -589,17 +589,17 @@
       <div id="panel-s2" style="display:none;">
         <div class="copy-action-bar">
           <div style="font-size:0.88rem; color:#1e3a8a;">
-            <strong>시트2 지급내역(1.일반직,일반임기제):</strong> <code>B4</code>에 직급~출근미달, <code>L4</code>에 은행~비고를 붙여넣으세요.
+            <strong>시트2 지급내역(1.일반직,일반임기제):</strong> <code>B4</code>에 직급~단가, <code>G4</code>에 실적시간, <code>L4</code>에 은행~비고를 붙여넣으세요.
           </div>
           <div class="copy-btn-group">
-            <button type="button" class="btn btn-primary btn-sm" onclick="copySheet2Cols('BCD', this)">
-              📋 B~D열 복사 (직급·성명·출근미달일수)
+            <button type="button" class="btn btn-primary btn-sm" onclick="copySheet2Cols('BCDE', this)">
+              📋 B~E열 복사 (직급·성명·출근미달일수·단가)
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="copySheet2Cols('G', this)">
+              📋 G열 복사 (실적시간만)
             </button>
             <button type="button" class="btn btn-primary btn-sm" onclick="copySheet2Cols('LMN', this)">
               📋 L~N열 복사 (은행·계좌번호·비고)
-            </button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="copySheet2Cols('ALL', this)">
-              📋 전체 항목 복사 (직급~비고)
             </button>
           </div>
         </div>
@@ -611,8 +611,8 @@
                 <th>B: 직급</th>
                 <th>C: 성명</th>
                 <th style="text-align:center;">D: 15일중 출근미달일수</th>
-                <th class="col-muted" style="text-align:right;">E: 단가(참고)</th>
-                <th class="col-muted" style="text-align:right;">G: 실적시간(참고)</th>
+                <th style="text-align:right;">E: 단가</th>
+                <th style="text-align:right;">G: 실적시간</th>
                 <th>L: 은행</th>
                 <th>M: 계좌번호</th>
                 <th>N: 비고</th>
@@ -627,14 +627,14 @@
       <div id="panel-s3" style="display:none;">
         <div class="copy-action-bar">
           <div style="font-size:0.88rem; color:#1e3a8a;">
-            <strong>시트3 (2.임기제):</strong> <code>B4</code>에 직급~실적시간(또는 단가까지), <code>L4</code>에 은행~비고를 붙여넣으세요.
+            <strong>시트3 (2.임기제):</strong> <code>B4</code>에 직급~단가, <code>G4</code>에 실적시간, <code>L4</code>에 은행~비고를 붙여넣으세요.
           </div>
           <div class="copy-btn-group">
-            <button type="button" class="btn btn-primary btn-sm" onclick="copySheet3Cols('BCDEG', this)">
-              📋 직급·성명·출근미달·단가·실적시간 복사
+            <button type="button" class="btn btn-primary btn-sm" onclick="copySheet3Cols('BCDE', this)">
+              📋 B~E열 복사 (직급·성명·출근미달일수·단가)
             </button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="copySheet3Cols('BCDEFG', this)">
-              📋 B~G열 복사 (기본시간 10 포함)
+            <button type="button" class="btn btn-primary btn-sm" onclick="copySheet3Cols('G', this)">
+              📋 G열 복사 (실적시간만)
             </button>
             <button type="button" class="btn btn-primary btn-sm" onclick="copySheet3Cols('LMN', this)">
               📋 L~N열 복사 (은행·계좌번호·비고)
@@ -1314,7 +1314,6 @@
       el.textContent = text;
     }
 
-    // 마스터에는 '포함'으로 등록되어 있으나 정산내역(실적 0시간)에 없는 인원 자동 합류
     function syncMasterOnlyEmployeesToRecords() {
       if (employeeRecords.length === 0) return 0;
       let addedCount = 0;
@@ -1669,7 +1668,6 @@
             if (typeof m.included === 'boolean') emp.included = m.included;
           }
         });
-        // 마스터에만 있는 '정산대상: 포함' 인원(예: 실적 0시간 기본시간 대상자) 즉시 추가
         addedFromMaster = syncMasterOnlyEmployeesToRecords();
 
         const deptSel = document.getElementById('dept-filter');
@@ -2149,19 +2147,22 @@
         tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:#64748b; padding:18px;">[${selectedOutputGroup}] 구분에 해당하는 일반직·일반임기제 인원이 없습니다.</td></tr>`;
         return;
       }
-      tbody.innerHTML = finalSheet2List.map((e, i) => `
-        <tr>
-          <td style="text-align:center;">${i + 1}</td>
-          <td class="col-highlight">${escapeHtml(e.displayRank)}</td>
-          <td class="col-highlight">${escapeHtml(e.name)}</td>
-          <td class="col-highlight" style="text-align:center;">${e.shortageDays > 0 ? e.shortageDays : ''}</td>
-          <td class="col-muted" style="text-align:right;">${(unitRates[e.displayRank] || e.unitPrice).toLocaleString()}</td>
-          <td class="col-muted" style="text-align:right;">${e.netActualHours}</td>
-          <td class="col-highlight">${escapeHtml(e.bank)}</td>
-          <td class="col-highlight">${escapeHtml(e.account)}</td>
-          <td class="col-highlight">${escapeHtml(e.note)}</td>
-        </tr>
-      `).join('');
+      tbody.innerHTML = finalSheet2List.map((e, i) => {
+        const rate = unitRates[e.displayRank] || e.unitPrice;
+        return `
+          <tr>
+            <td style="text-align:center;">${i + 1}</td>
+            <td class="col-highlight">${escapeHtml(e.displayRank)}</td>
+            <td class="col-highlight">${escapeHtml(e.name)}</td>
+            <td class="col-highlight" style="text-align:center;">${e.shortageDays > 0 ? e.shortageDays : ''}</td>
+            <td class="col-highlight" style="text-align:right;">${rate}</td>
+            <td class="col-highlight" style="text-align:right; color:#1d4ed8;">${e.netActualHours}</td>
+            <td class="col-highlight">${escapeHtml(e.bank)}</td>
+            <td class="col-highlight">${escapeHtml(e.account)}</td>
+            <td class="col-highlight">${escapeHtml(e.note)}</td>
+          </tr>
+        `;
+      }).join('');
     }
 
     function renderSheet3Preview() {
@@ -2208,7 +2209,8 @@
       const lines = finalSheet2List.map(e => {
         const shortStr = e.shortageDays > 0 ? String(e.shortageDays) : '';
         const rate = unitRates[e.displayRank] || e.unitPrice;
-        if (mode === 'BCD') return [e.displayRank, e.name, shortStr].join('\t');
+        if (mode === 'BCDE') return [e.displayRank, e.name, shortStr, String(rate)].join('\t');
+        if (mode === 'G') return String(e.netActualHours);
         if (mode === 'LMN') return [e.bank, e.account, e.note].join('\t');
         return [e.displayRank, e.name, shortStr, String(rate), '10', String(e.netActualHours), e.bank, e.account, e.note].join('\t');
       });
@@ -2220,9 +2222,10 @@
       const lines = finalSheet3List.map(e => {
         const shortStr = e.shortageDays > 0 ? String(e.shortageDays) : '';
         const rate = unitRates[e.displayRank] || e.unitPrice;
-        if (mode === 'BCDEG') return [e.displayRank, e.name, shortStr, String(rate), String(e.netActualHours)].join('\t');
-        if (mode === 'BCDEFG') return [e.displayRank, e.name, shortStr, String(rate), '10', String(e.netActualHours)].join('\t');
-        return [e.bank, e.account, e.note].join('\t');
+        if (mode === 'BCDE') return [e.displayRank, e.name, shortStr, String(rate)].join('\t');
+        if (mode === 'G') return String(e.netActualHours);
+        if (mode === 'LMN') return [e.bank, e.account, e.note].join('\t');
+        return [e.displayRank, e.name, shortStr, String(rate), '10', String(e.netActualHours), e.bank, e.account, e.note].join('\t');
       });
       copyTsvToClipboard(lines.join('\n'), btnEl);
     }
