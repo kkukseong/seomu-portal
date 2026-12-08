@@ -55,6 +55,13 @@ header {
   letter-spacing: -0.3px;
   color: #ffffff;
   text-decoration: none;
+  cursor: pointer;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.brand:hover {
+  color: #93c5fd;
+  opacity: 0.9;
 }
 
 .nav-tabs {
