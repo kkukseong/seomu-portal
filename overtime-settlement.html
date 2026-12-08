@@ -411,7 +411,7 @@
         <!-- 우측: 직원 계좌 마스터 관리 -->
         <div id="master-upload-box" class="upload-box">
           <h4>📒 ② 직원 계좌 마스터 파일 (전입·파견 구분 및 은행·계좌)</h4>
-          <p>마스터 엑셀을 선택하거나 이 박스 위로 끌어다 놓으세요. (기존 <code>부서별인사랑파일</code>을 전입·파견 각각 올려도 자동 추출)</p>
+          <p>마스터 엑셀을 선택하거나 이 박스 위로 끌어다 놓으세요. (실적 0시간 기본시간 대상자도 자동 포함)</p>
           <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
             <input type="file" id="emp-master-input" class="visually-hidden-file" accept=".xls,.xlsx">
             <label for="emp-master-input" class="file-label-btn file-label-secondary">
@@ -1314,6 +1314,44 @@
       el.textContent = text;
     }
 
+    // 마스터에는 '포함'으로 등록되어 있으나 정산내역(실적 0시간)에 없는 인원 자동 합류
+    function syncMasterOnlyEmployeesToRecords() {
+      if (employeeRecords.length === 0) return 0;
+      let addedCount = 0;
+
+      getUniqueMasterEmployees().forEach((m) => {
+        const exists = employeeRecords.some(p => (m.id && p.empId === m.id) || (m.name && p.name === m.name));
+        if (!exists && m.included) {
+          const { sheetType, displayRank } = classifyRawRank(m.rank || '7급');
+          employeeRecords.push({
+            uid: `MASTER_${m.id || m.name}`,
+            origOrder: 9000 + employeeRecords.length,
+            included: true,
+            empGroup: m.empGroup || '전입',
+            dept: '의사담당관',
+            empId: m.id || '',
+            name: m.name,
+            rawRank: m.rank || displayRank,
+            sheetType,
+            displayRank,
+            unitPrice: unitRates[displayRank] || 12368,
+            actualDays: 15,
+            shortageDays: 0,
+            approvedHours: 0,
+            leaveConvHours: 0,
+            netActualHours: 0,
+            bank: m.bank || '',
+            account: m.account || '',
+            note: '',
+            isManual: true
+          });
+          addedCount++;
+        }
+      });
+
+      return addedCount;
+    }
+
     // ============================================================
     // ① 초과근무정산내역 파일 읽기 (.xls / .xlsx)
     // ============================================================
@@ -1432,43 +1470,15 @@
         return;
       }
 
-      getUniqueMasterEmployees().forEach((m) => {
-        const exists = parsed.some(p => (m.id && p.empId === m.id) || p.name === m.name);
-        if (!exists && m.included) {
-          const { sheetType, displayRank } = classifyRawRank(m.rank || '7급');
-          parsed.push({
-            uid: `MASTER_${m.id || m.name}`,
-            origOrder: 9999,
-            included: true,
-            empGroup: m.empGroup || '전입',
-            dept: '의사담당관',
-            empId: m.id || '',
-            name: m.name,
-            rawRank: m.rank || '',
-            sheetType,
-            displayRank,
-            unitPrice: unitRates[displayRank] || 12368,
-            actualDays: 15,
-            shortageDays: 0,
-            approvedHours: 0,
-            leaveConvHours: 0,
-            netActualHours: 0,
-            bank: m.bank || '',
-            account: m.account || '',
-            note: '',
-            isManual: true
-          });
-        }
-      });
-
       employeeRecords = parsed;
+      syncMasterOnlyEmployeesToRecords();
 
       const deptSel = document.getElementById('dept-filter');
-      deptSel.innerHTML = `<option value="ALL">전체 부서 (${parsed.length}명)</option>` +
+      deptSel.innerHTML = `<option value="ALL">전체 부서 (${employeeRecords.length}명)</option>` +
         Array.from(deptSet).map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
 
       document.getElementById('raw-upload-box').classList.add('loaded');
-      showStatusPill('raw-file-status', `✅ 총 ${parsed.length}명 로드 완료 (${metaPeriod || '당월'})`, false);
+      showStatusPill('raw-file-status', `✅ 총 ${employeeRecords.length}명 로드 완료 (${metaPeriod || '당월'})`, false);
 
       const pText = metaPeriod.length === 6 ? `${metaPeriod.slice(0, 4)}년 ${Number(metaPeriod.slice(4))}월` : metaPeriod;
       document.getElementById('period-summary-tag').textContent = `📅 정산월: ${pText} · 근무일수: ${metaWorkDays}일`;
@@ -1648,6 +1658,7 @@
         return;
       }
 
+      let addedFromMaster = 0;
       if (employeeRecords.length > 0) {
         employeeRecords.forEach(emp => {
           const m = findEmployeeInMaster(emp.empId, emp.name);
@@ -1658,17 +1669,25 @@
             if (typeof m.included === 'boolean') emp.included = m.included;
           }
         });
+        // 마스터에만 있는 '정산대상: 포함' 인원(예: 실적 0시간 기본시간 대상자) 즉시 추가
+        addedFromMaster = syncMasterOnlyEmployeesToRecords();
+
+        const deptSel = document.getElementById('dept-filter');
+        if (deptSel && deptSel.options.length > 0) {
+          deptSel.options[0].textContent = `전체 부서 (${employeeRecords.length}명)`;
+        }
         renderReviewTable();
       }
 
       const uniqueAll = getUniqueMasterEmployees();
       const cntTransfer = uniqueAll.filter(x => x.empGroup === '전입').length;
       const cntDispatch = uniqueAll.filter(x => x.empGroup === '파견').length;
+      const extraNote = addedFromMaster > 0 ? ` · 실적0h 기본대상 ${addedFromMaster}명 자동합류` : '';
 
       document.getElementById('master-upload-box').classList.add('loaded');
       showStatusPill(
         'master-file-status',
-        `✅ 마스터 ${uniqueAll.length}명 로드됨 (전입 ${cntTransfer}명 · 파견 ${cntDispatch}명)`,
+        `✅ 마스터 ${uniqueAll.length}명 로드됨 (전입 ${cntTransfer}명 · 파견 ${cntDispatch}명${extraNote})`,
         false
       );
     }
