@@ -1,26 +1,27 @@
 // ============================================================
 // 서무업무 지원 포털 공통 모듈 (common.js)
 // - 계좌 마스터 암호화 복호화 및 기존 마스터 + 신규 입력 인원 병합 다운로드
-// - e호조 표준 은행코드 및 공통 날짜/금액/파일 유틸리티
+// - e호조 CustForm_2.0 표준 77개 은행코드 및 공통 날짜/금액/파일 유틸리티
 // ============================================================
 
 const EHOJO_BANK_CODES = [
-  '001:한국은행', '002:산업은행', '003:기업은행', '004:국민은행', '005:외환은행',
-  '007:수협은행', '008:수출입은행', '011:농협은행', '012:지역농축협', '020:우리은행',
-  '023:SC제일은행', '027:한국씨티은행', '031:대구은행', '032:부산은행', '034:광주은행',
-  '035:제주은행', '037:전북은행', '039:경남은행', '045:새마을금고', '048:신협',
-  '050:상호저축은행', '052:모건스탠리은행', '054:HSBC은행', '055:도이치은행', '057:제이피모간체이스은행',
-  '058:미즈호은행', '059:엠유에프지은행', '060:BOA은행', '061:비엔피파리바은행', '062:중국공상은행',
-  '063:중국은행', '064:산림조합중앙회', '065:대화은행', '067:중국건설은행', '071:우체국',
-  '081:하나은행', '088:신한은행', '089:케이뱅크', '090:카카오뱅크', '092:토스뱅크',
-  '102:대신저축은행', '103:에스비아이저축은행', '104:에이치케이저축은행', '105:웰컴저축은행', '106:신한저축은행',
-  '209:유안타증권', '218:KB증권', '221:상상인증권', '224:BNK투자증권', '225:IBK투자증권',
-  '227:다올투자증권', '238:미래에셋증권', '240:삼성증권', '243:한국투자증권', '247:NH투자증권',
-  '261:교보증권', '262:하이투자증권', '263:현대차증권', '264:키움증권', '265:이베스트투자증권',
-  '266:SK증권', '267:대신증권', '268:메리츠종합금융증권', '269:한화투자증권', '270:하나증권',
-  '271:토스증권', '278:신한투자증권', '279:DB금융투자', '280:유진투자증권', '287:메리츠증권',
-  '288:카카오페이증권', '289:NH농협선물', '290:부국증권', '291:신영증권', '292:케이프투자증권',
-  '293:한국증권금융', '294:한국포스증권'
+  '001:한국은행', '002:산업은행', '003:기업은행', '004:국민은행', '007:수협은행',
+  '008:수출입은행', '011:농협은행', '012:지역 농축협', '020:우리은행', '023:SC제일은행',
+  '027:한국씨티은행', '031:iM뱅크(구)대구은행', '032:부산은행', '034:광주은행', '035:제주은행',
+  '037:전북은행', '039:경남은행', '045:새마을금고중앙회', '048:신협', '050:상호저축은행',
+  '051:기타 외국계은행(중국 교통은행 등)', '052:모간스탠리은행', '054:HSBC은행', '055:도이치은행',
+  '057:제이피모간체이스은행', '058:미즈호은행', '059:미쓰비시도쿄UFJ은행', '060:BOA은행',
+  '061:비엔피파리바은행', '062:중국공상은행', '063:중국은행', '064:산림조합중앙회',
+  '065:대화은행', '067:중국건설은행', '071:우체국', '076:신용보증기금', '077:기술보증기금',
+  '081:KEB하나은행', '088:신한은행', '089:케이뱅크', '090:카카오뱅크', '092:토스뱅크',
+  '093:한국주택금융공사', '094:서울보증보험', '209:유안타증권', '218:KB증권', '221:상상인증권',
+  '223:리딩투자증권', '224:BNK투자증권', '225:IBK투자증권', '226:KB증권', '227:KTB투자증권',
+  '238:미래에셋증권', '240:삼성증권', '243:한국투자증권', '247:NH투자증권', '261:교보증권',
+  '262:하이투자증권', '263:현대차투자증권', '264:키움증권', '265:이베스트투자증권', '266:SK증권',
+  '267:대신증권', '268:메리츠종합금융증권', '269:한화투자증권', '270:하나금융투자', '271:토스증권',
+  '278:신한금융투자', '279:DB금융투자', '280:유진투자증권', '287:메리츠종합금융증권',
+  '288:카카오페이증권', '289:NH투자증권', '290:부국증권', '291:신영증권', '292:케이프투자증권',
+  '294:우리투자증권'
 ];
 
 // 세션 메모리 내 상태 (창을 닫으면 즉시 소멸)
@@ -30,7 +31,6 @@ const masterByName = new Map();
 const sessionAccountEdits = new Map(); // 화면에서 사용자가 직접 입력·수정한 계좌 정보
 
 let pendingEncryptedBuffer = null;
-let pendingDecryptCallback = null;
 
 // 은행명이나 코드만 적혀 있어도 e호조 표준 코드(예: "011:농협은행")로 정규화
 function normalizeBankCode(rawBank) {
@@ -44,8 +44,10 @@ function normalizeBankCode(rawBank) {
     if (foundByCode) return foundByCode;
   }
 
-  const cleanName = val.replace(/은행$/, '');
-  const foundByName = EHOJO_BANK_CODES.find(item => item.includes(cleanName));
+  const cleanName = val.replace(/은행$/, '').replace(/\s+/g, '');
+  const foundByName = EHOJO_BANK_CODES.find(item =>
+    item.split(':')[1].replace(/\s+/g, '').includes(cleanName)
+  );
   return foundByName || val;
 }
 
@@ -53,19 +55,24 @@ function rebuildMasterIndexes() {
   masterById.clear();
   masterByName.clear();
   uploadedMasterRecords.forEach(rec => {
-    if (rec.empId) masterById.set(rec.empId, rec);
-    if (rec.name) masterByName.set(rec.name, rec);
+    const normId = String(rec.empId || '').trim().toUpperCase();
+    const normName = String(rec.name || '').trim();
+    if (normId) masterById.set(normId, rec);
+    if (normName) masterByName.set(normName, rec);
   });
 }
 
 // 특정 출장자의 계좌 조회 (화면 직접 입력·수정값 최우선 -> 마스터 파일 매칭값 차순위)
 function getPersonAccount(person) {
   const edited = sessionAccountEdits.get(person.personKey);
-  const master = (person.empId && masterById.get(person.empId)) || masterByName.get(person.name) || {};
+  const normId = String(person.empId || '').trim().toUpperCase();
+  const normName = String(person.name || '').trim();
 
-  const bank = (edited && edited.bank !== undefined && edited.bank !== '')
+  const master = (normId && masterById.get(normId)) || masterByName.get(normName) || {};
+
+  const bank = (edited && edited.bank !== undefined)
     ? edited.bank
-    : (edited && edited.bank === '' && master.bank === undefined ? '' : (edited?.bank ?? master.bank ?? ''));
+    : (master.bank || '');
 
   const accountNum = (edited && edited.accountNum !== undefined)
     ? edited.accountNum
@@ -92,7 +99,7 @@ function openPasswordModal(arrayBuffer) {
   if (errEl) errEl.textContent = '';
   if (input) input.value = '';
   if (modal) {
-    modal.style.display = 'flex';
+    modal.classList.add('show');
     setTimeout(() => input && input.focus(), 50);
   }
 }
@@ -100,7 +107,9 @@ function openPasswordModal(arrayBuffer) {
 function closePasswordModal() {
   pendingEncryptedBuffer = null;
   const modal = document.getElementById('pw-modal');
-  if (modal) modal.style.display = 'none';
+  const input = document.getElementById('excel-password-input');
+  if (input) input.value = '';
+  if (modal) modal.classList.remove('show');
 }
 
 async function submitExcelPassword(onSuccessCallback) {
@@ -118,6 +127,10 @@ async function submitExcelPassword(onSuccessCallback) {
   }
 
   try {
+    if (typeof XlsxPopulate === 'undefined') {
+      if (errEl) errEl.textContent = '복호화 모듈을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.';
+      return;
+    }
     const workbook = await XlsxPopulate.fromDataAsync(pendingEncryptedBuffer, { password });
     const sheet = workbook.sheet(0);
     const usedRange = sheet.usedRange();
@@ -127,7 +140,8 @@ async function submitExcelPassword(onSuccessCallback) {
     parseMasterWorkbookRows(rows, onSuccessCallback);
   } catch (err) {
     console.error(err);
-    if (errEl) errEl.textContent = '비밀번호가 올바르지 않거나 파일을 열 수 없습니다.';
+    if (errEl) errEl.textContent = '비밀번호가 일치하지 않거나 지원하지 않는 암호화 방식입니다.';
+    if (input) input.select();
   }
 }
 
@@ -138,22 +152,27 @@ function parseMasterWorkbookRows(rows, onSuccessCallback) {
     return;
   }
 
+  const NAME_HEADERS = ['출장자명', '성명', '출장자', '이름'];
+  const ID_HEADERS = ['식별번호', '고유식별번호', '사번', '직원번호'];
+  const BANK_HEADERS = ['은행', '은행코드', '은행명'];
+  const ACCT_HEADERS = ['계좌번호', '계좌'];
+
   let headerRowIdx = rows.findIndex(r =>
     Array.isArray(r) &&
-    r.some(c => ['성명', '출장자', '이름'].includes(String(c || '').trim())) &&
-    r.some(c => ['계좌번호', '은행', '은행코드'].includes(String(c || '').trim()))
+    r.some(c => NAME_HEADERS.includes(String(c || '').trim())) &&
+    r.some(c => [...ACCT_HEADERS, ...BANK_HEADERS].includes(String(c || '').trim()))
   );
 
   if (headerRowIdx === -1) headerRowIdx = 0;
 
   const headers = rows[headerRowIdx].map(h => String(h || '').trim());
-  const idxName = headers.findIndex(h => ['성명', '출장자', '이름'].includes(h));
-  const idxId = headers.findIndex(h => ['식별번호', '사번', '직원번호'].includes(h));
-  const idxBank = headers.findIndex(h => ['은행', '은행코드', '은행명'].includes(h));
-  const idxAcct = headers.findIndex(h => ['계좌번호', '계좌'].includes(h));
+  const idxName = headers.findIndex(h => NAME_HEADERS.includes(h));
+  const idxId = headers.findIndex(h => ID_HEADERS.includes(h));
+  const idxBank = headers.findIndex(h => BANK_HEADERS.includes(h));
+  const idxAcct = headers.findIndex(h => ACCT_HEADERS.includes(h));
 
   if (idxName === -1 || idxAcct === -1) {
-    alert('마스터 엑셀에서 성명 또는 계좌번호 열을 찾지 못했습니다.');
+    alert('계좌 마스터 양식을 인식하지 못했습니다. [출장자명, 식별번호, 은행, 계좌번호] 열이 포함되어 있는지 확인해 주세요.');
     return;
   }
 
@@ -163,9 +182,9 @@ function parseMasterWorkbookRows(rows, onSuccessCallback) {
     if (!Array.isArray(r)) continue;
 
     const name = String(r[idxName] || '').trim();
-    if (!name) continue;
-
     const empId = idxId !== -1 ? String(r[idxId] || '').trim() : '';
+    if (!name && !empId) continue;
+
     const bank = idxBank !== -1 ? normalizeBankCode(r[idxBank]) : '';
     const accountNum = String(r[idxAcct] || '').replace(/[^0-9]/g, '');
 
@@ -178,7 +197,7 @@ function parseMasterWorkbookRows(rows, onSuccessCallback) {
   const statusBadge = document.getElementById('master-status');
   if (statusBadge) {
     statusBadge.style.display = 'inline-block';
-    statusBadge.textContent = `✅ 마스터 ${uploadedMasterRecords.length}명 로드됨`;
+    statusBadge.textContent = `✅ 마스터 ${uploadedMasterRecords.length}명 로드 완료 (메모리 전용)`;
   }
 
   if (typeof onSuccessCallback === 'function') {
@@ -200,42 +219,35 @@ function downloadMasterTemplate(currentAggregatedList) {
     // 2. 현재 화면의 정산 대상자 목록을 순회하며 신규 인원 추가 및 수정 사항 반영
     const screenList = Array.isArray(currentAggregatedList) ? currentAggregatedList : [];
     let addedCount = 0;
-    let updatedCount = 0;
 
     screenList.forEach(p => {
       const currentInfo = getPersonAccount(p);
       const bankVal = currentInfo.bank || '';
       const acctVal = (currentInfo.accountNum || '').replace(/[^0-9]/g, '');
+      const normPId = String(p.empId || '').trim().toUpperCase();
+      const normPName = String(p.name || '').trim();
 
       // 식별번호(1순위) 또는 성명(2순위)으로 기존 마스터 인원 탐색
       let existing = null;
-      if (p.empId) {
-        existing = mergedList.find(m => m.empId && m.empId === p.empId);
+      if (normPId) {
+        existing = mergedList.find(m => m.empId && m.empId.trim().toUpperCase() === normPId);
       }
-      if (!existing && p.name) {
-        existing = mergedList.find(m => m.name === p.name && (!m.empId || !p.empId || m.empId === p.empId));
+      if (!existing && normPName) {
+        existing = mergedList.find(m =>
+          m.name.trim() === normPName &&
+          (!m.empId || !normPId || m.empId.trim().toUpperCase() === normPId)
+        );
       }
 
       if (existing) {
-        let changed = false;
-        if (p.empId && !existing.empId) {
-          existing.empId = p.empId;
-          changed = true;
-        }
-        if (bankVal && existing.bank !== bankVal) {
-          existing.bank = bankVal;
-          changed = true;
-        }
-        if (acctVal && existing.accountNum !== acctVal) {
-          existing.accountNum = acctVal;
-          changed = true;
-        }
-        if (changed) updatedCount++;
+        if (p.empId && !existing.empId) existing.empId = p.empId.trim();
+        if (bankVal) existing.bank = bankVal;
+        if (acctVal) existing.accountNum = acctVal;
       } else {
         // 마스터에 없던 신규 직원 추가
         mergedList.push({
-          name: p.name,
-          empId: p.empId || '',
+          name: normPName,
+          empId: String(p.empId || '').trim(),
           bank: bankVal,
           accountNum: acctVal
         });
@@ -243,23 +255,28 @@ function downloadMasterTemplate(currentAggregatedList) {
       }
     });
 
+    // 마스터도 없고 화면 정산 데이터도 없는 초기 상태일 경우 샘플 양식 제공
     if (mergedList.length === 0) {
-      alert('다운로드할 직원 계좌 데이터가 없습니다.');
-      return;
+      mergedList.push(
+        { name: '홍길동', empId: 'A1234567', bank: '011:농협은행', accountNum: '3021234567890' },
+        { name: '김영희', empId: 'B7654321', bank: '004:국민은행', accountNum: '12345601123456' }
+      );
+    } else {
+      // 메모리상의 마스터 목록도 최신 병합 상태로 동기화
+      uploadedMasterRecords = mergedList.map(item => ({ ...item }));
+      rebuildMasterIndexes();
+
+      const statusBadge = document.getElementById('master-status');
+      if (statusBadge) {
+        statusBadge.style.display = 'inline-block';
+        statusBadge.textContent = addedCount > 0
+          ? `✅ 마스터 ${uploadedMasterRecords.length}명 통합됨 (신규 +${addedCount}명)`
+          : `✅ 마스터 ${uploadedMasterRecords.length}명 통합됨`;
+      }
     }
 
-    // 메모리상의 마스터 목록도 최신 병합 상태로 동기화
-    uploadedMasterRecords = mergedList.map(item => ({ ...item }));
-    rebuildMasterIndexes();
-
-    const statusBadge = document.getElementById('master-status');
-    if (statusBadge && uploadedMasterRecords.length > 0) {
-      statusBadge.style.display = 'inline-block';
-      statusBadge.textContent = `✅ 마스터 ${uploadedMasterRecords.length}명 통합됨 (신규 +${addedCount}명)`;
-    }
-
-    // 3. 엑셀 워크북 생성 (시트1: 계좌마스터, 시트2: 은행코드목록)
-    const aoa = [['성명', '식별번호', '은행', '계좌번호']];
+    // 3. 엑셀 워크북 생성 (시트1: 직원계좌마스터, 시트2: 은행코드_참고)
+    const aoa = [['출장자명', '식별번호', '은행', '계좌번호']];
     mergedList.forEach(item => {
       aoa.push([item.name, item.empId, item.bank, item.accountNum]);
     });
@@ -270,27 +287,26 @@ function downloadMasterTemplate(currentAggregatedList) {
     ws['!cols'] = [
       { wch: 14 },
       { wch: 16 },
-      { wch: 22 },
+      { wch: 24 },
       { wch: 24 }
     ];
 
-    const lastRow = aoa.length;
+    const lastRow = Math.max(20, aoa.length + 10);
     for (let r = 2; r <= lastRow; r++) {
       if (ws[`B${r}`]) ws[`B${r}`].z = '@';
       if (ws[`D${r}`]) ws[`D${r}`].z = '@';
     }
 
-    // 은행 드롭다운 참조용 보조 시트 생성 (255자 제한 회피)
-    const bankAoa = EHOJO_BANK_CODES.map(code => [code]);
+    const bankAoa = [['은행코드'], ...EHOJO_BANK_CODES.map(code => [code])];
     const wsBanks = XLSX.utils.aoa_to_sheet(bankAoa);
-    wsBanks['!cols'] = [{ wch: 24 }];
+    wsBanks['!cols'] = [{ wch: 26 }];
 
     ws['!dataValidation'] = [
-      { sqref: `C2:C${Math.max(lastRow, 50)}`, type: 'list', formula1: `=은행코드목록!$A$1:$A$${EHOJO_BANK_CODES.length}` }
+      { sqref: `C2:C${lastRow}`, type: 'list', formula1: `은행코드_참고!$A$2:$A$${EHOJO_BANK_CODES.length + 1}` }
     ];
 
-    XLSX.utils.book_append_sheet(wb, ws, '계좌마스터');
-    XLSX.utils.book_append_sheet(wb, wsBanks, '은행코드목록');
+    XLSX.utils.book_append_sheet(wb, ws, '직원계좌마스터');
+    XLSX.utils.book_append_sheet(wb, wsBanks, '은행코드_참고');
 
     const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -382,10 +398,13 @@ function copyElementText(elementId, btnEl) {
 function triggerBlobDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
+  a.style.display = 'none';
   a.href = url;
   a.download = filename;
   document.body.appendChild(a);
   a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 200);
 }
