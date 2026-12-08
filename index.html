@@ -875,17 +875,8 @@
     }
 
 // ==========================================
-    // 4. e호조 서식 100% 보존 XML 조작 및 다운로드 엔진
+    // 4. e호조 서식 규격 엑셀 생성 및 다운로드 엔진 (오류 원천 차단 버전)
     // ==========================================
-    function escapeXml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&apos;');
-    }
-
     function triggerBlobDownload(blob, fileName) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -900,120 +891,85 @@
       }, 200);
     }
 
-    // 문자열 치환 방식으로 원본 sheet1.xml의 스타일과 유효성을 100% 유지하며 데이터 삽입
-    async function buildEhojoWorkbook(templateB64, rowsData, maxColLetter) {
-      if (typeof JSZip === 'undefined') {
-        throw new Error('JSZip 라이브러리가 로드되지 않았습니다. 인터넷 연결을 확인하거나 새로고침해 주세요.');
-      }
-
-      const zip = await JSZip.loadAsync(templateB64, { base64: true });
-      const sheetFile = zip.file('xl/worksheets/sheet1.xml');
-      if (!sheetFile) {
-        throw new Error('템플릿 시트(sheet1.xml)를 찾을 수 없습니다.');
-      }
-
-      let sheetXml = await sheetFile.async('string');
-
-      // 1. 2행(<row r="2" ...>...</row>)에서 열별 스타일(s 속성) 추출
-      const row2Match = sheetXml.match(/<row\b[^>]*\br="2"[^>]*>([\s\S]*?)<\/row>/);
-      const cellStyles = {};
-      if (row2Match) {
-        const cellRegex = /<c\b[^>]*\br="([A-Z]+)2"[^>]*>/g;
-        let m;
-        while ((m = cellRegex.exec(row2Match[0])) !== null) {
-          const col = m[1];
-          const sMatch = m[0].match(/\bs="(\d+)"/);
-          if (sMatch) cellStyles[col] = sMatch[1];
-        }
-      }
-
-      // 2. 새로운 2행 ~ N행 XML 생성
-      const lastRowNum = Math.max(2, rowsData.length + 1);
-      const newRowsXml = rowsData.map((rowObj, idx) => {
-        const rowNum = idx + 2;
-        const cellsXml = Object.keys(cellStyles).map(col => {
-          const sAttr = ` s="${cellStyles[col]}"`;
-          const val = rowObj[col];
-
-          if (val !== undefined && val !== null && val !== '') {
-            if (typeof val === 'number') {
-              return `<c r="${col}${rowNum}"${sAttr}><v>${val}</v></c>`;
-            } else {
-              return `<c r="${col}${rowNum}"${sAttr} t="inlineStr"><is><t>${escapeXml(val)}</t></is></c>`;
-            }
-          }
-          return `<c r="${col}${rowNum}"${sAttr}/>`;
-        }).join('');
-
-        return `<row r="${rowNum}">${cellsXml}</row>`;
-      }).join('');
-
-      // 3. 기존 2행 이후 데이터 행을 새 행들로 교체
-      sheetXml = sheetXml.replace(
-        /(<row\b[^>]*\br="1"[^>]*>[\s\S]*?<\/row>)[\s\S]*?(<\/sheetData>)/,
-        `$1${newRowsXml}$2`
-      );
-
-      // 4. dimension 범위 업데이트
-      sheetXml = sheetXml.replace(
-        /<dimension\b[^>]*\bref="[^"]*"/,
-        `<dimension ref="A1:${maxColLetter}${lastRowNum}"`
-      );
-
-      // 5. 드롭다운(dataValidation)의 sqref 범위를 마지막 행까지 확장
-      sheetXml = sheetXml.replace(/<dataValidation\b([^>]*)\bsqref="([^"]*)"/g, (full, prefix, sqref) => {
-        const expanded = sqref.split(/\s+/).map(part => {
-          if (part.includes(':')) {
-            const [start, end] = part.split(':');
-            const sCol = start.replace(/[0-9]/g, '');
-            const eCol = end.replace(/[0-9]/g, '');
-            return `${sCol}2:${eCol}${lastRowNum}`;
-          } else {
-            const col = part.replace(/[0-9]/g, '');
-            return lastRowNum > 2 ? `${col}2:${col}${lastRowNum}` : `${col}2`;
-          }
-        }).join(' ');
-        return `<dataValidation${prefix}sqref="${expanded}"`;
-      });
-
-      zip.file('xl/worksheets/sheet1.xml', sheetXml);
-
-      return await zip.generateAsync({
-        type: 'blob',
-        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-      });
-    }
-
-    // 1) 여비상세 엑셀 다운로드 (TravalBackForm_2.0 서식)
-    async function downloadTravelDetailExcel() {
+    // 1) 여비상세 엑셀 다운로드 (TravalBackForm_2.0 규격)
+    function downloadTravelDetailExcel() {
       try {
-        if (currentAggregated.length === 0) {
+        if (!currentAggregated || currentAggregated.length === 0) {
           alert('다운로드할 정산 데이터가 없습니다.');
           return;
         }
 
         const selectedMonth = document.getElementById('month-filter').value;
-        const travelRows = currentAggregated.map(p => ({
-          A: p.name,                  // 출장자명
-          B: '',                      // 계좌번호 (공란)
-          C: '',                      // 직급명 (공란)
-          D: p.purpose,               // 출장목적
-          E: '001:할인정액',           // 정산유형 (목록값)
-          F: Number(p.startDate8),    // 일자 (8자리 YYYYMMDD)
-          G: '수원시의회',             // 출발지
-          H: '없음',                  // 경유지
-          I: p.place,                 // 도착지 (출장지)
-          J: '002:자가',              // 교통편 (목록값)
-          O: Number(p.startDate8),    // 출장시작일 (8자리)
-          P: Number(p.endDate8),      // 출장종료일 (8자리)
-          S: p.finalFee,              // 일비 (출장비 합산)
-          V: p.finalFee,              // 계
-          W: p.finalFee,              // 청구 및 수령액
-          X: '의회사무국',             // 실국명
-          Y: '의사담당관'              // 부서명
-        }));
+        const headers = [
+          '출장자명\n(100자리이하)', '계좌번호\n(30자리이하)', '직급명\n(100자리이하)',
+          '출장목적\n(100자리이하)', '정산유형\n(선택)', '일자\n(8자리)',
+          '출발지\n(100자리이하)', '경유지\n(100자리이하)', '도착지\n(100자리이하)',
+          '교통편\n(선택)', '종별\n(100자리이하)', '등급\n(100자리이하)',
+          '거리\n(10자리이하)', '요금\n(17자리이하)', '출장시작일\n(8자리)',
+          '출장종료일\n(8자리)', '식비\n(17자리이하)', '숙박료\n(17자리이하)',
+          '일비\n(17자리이하)', '현지교통비\n(사용하지 않는 항목)', '기타\n(사용하지 않는 항목)',
+          '계\n(17자리이하)', '청구 및 수령액\n(17자리이하)', '실국명\n(100자리이하)',
+          '부서명\n(100자리이하)'
+        ];
 
-        const blob = await buildEhojoWorkbook(TRAVEL_FORM_B64, travelRows, 'Y');
+        const aoa = [headers];
+        currentAggregated.forEach(p => {
+          aoa.push([
+            p.name,                   // A: 출장자명
+            '',                       // B: 계좌번호 (공란)
+            '',                       // C: 직급명 (공란)
+            p.purpose,                // D: 출장목적
+            '001:할인정액',            // E: 정산유형
+            Number(p.startDate8),     // F: 일자 (8자리)
+            '수원시의회',              // G: 출발지
+            '없음',                   // H: 경유지
+            p.place,                  // I: 도착지 (출장지)
+            '002:자가',               // J: 교통편
+            '', '', '', '',           // K~N: 종별, 등급, 거리, 요금
+            Number(p.startDate8),     // O: 출장시작일 (8자리)
+            Number(p.endDate8),       // P: 출장종료일 (8자리)
+            '', '',                   // Q~R: 식비, 숙박료
+            p.finalFee,               // S: 일비
+            '', '',                   // T~U: 사용하지 않는 항목
+            p.finalFee,               // V: 계
+            p.finalFee,               // W: 청구 및 수령액
+            '의회사무국',              // X: 실국명
+            '의사담당관'               // Y: 부서명
+          ]);
+        });
+
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+        // e호조 날짜/금액 셀 서식 적용
+        const lastRow = aoa.length;
+        for (let r = 2; r <= lastRow; r++) {
+          ['F', 'O', 'P'].forEach(col => {
+            if (ws[`${col}${r}`]) ws[`${col}${r}`].z = '####-##-##';
+          });
+          ['S', 'V', 'W'].forEach(col => {
+            if (ws[`${col}${r}`]) ws[`${col}${r}`].z = '#,##0';
+          });
+        }
+
+        // 드롭다운 목록 유효성 검사 추가 (E열: 정산유형, J열: 교통편)
+        ws['!dataValidation'] = [
+          {
+            sqref: `E2:E${lastRow}`,
+            type: 'list',
+            formula1: '"001:할인정액,002:실비,003:상한액1/2추가,004:상한액3/10추가"'
+          },
+          {
+            sqref: `J2:J${lastRow}`,
+            type: 'list',
+            formula1: '"001:없음,002:자가,003:버스,004:철도,005:항공,006:선박"'
+          }
+        ];
+
+        XLSX.utils.book_append_sheet(wb, ws, '여비상세입력');
+        const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
         const suffix = selectedMonth === 'ALL' ? '전체' : selectedMonth;
         triggerBlobDownload(blob, `여비상세_관내출장_${suffix}.xlsx`);
       } catch (err) {
@@ -1022,10 +978,10 @@
       }
     }
 
-    // 2) 거래처 엑셀 다운로드 (CustForm_2.0 서식)
-    async function downloadCustomerExcel() {
+    // 2) 거래처 엑셀 다운로드 (CustForm_2.0 규격)
+    function downloadCustomerExcel() {
       try {
-        if (currentAggregated.length === 0) {
+        if (!currentAggregated || currentAggregated.length === 0) {
           alert('다운로드할 정산 데이터가 없습니다.');
           return;
         }
@@ -1034,18 +990,60 @@
         const monthTag = selectedMonth === 'ALL' ? '전체' : `${selectedMonth.slice(5, 7)}월`;
         const depositNote = `출장여비(${monthTag} 관내)`;
 
-        const custRows = currentAggregated.map(p => ({
-          A: p.name,                  // 거래처명 (출장자명)
-          B: '30:개인',               // 거래처구분 (목록값: 개인)
-          E: '10:계좌이체',            // 입금유형 (목록값: 계좌이체)
-          F: '',                      // 은행 (공란)
-          G: p.name,                  // 예금주명 (출장자명)
-          H: '',                      // 계좌번호 (공란)
-          I: p.finalFee,              // 공급가액 (출장여비)
-          V: depositNote              // 입금명세 ('출장여비(00월 관내)')
-        }));
+        const headers = [
+          '거래처명\n(100자리이하)\n(필수입력)', '거래처구분\n(필수입력)', '사업자등록번호\n(10자리)',
+          '생년월일\n(8자리)', '입금유형\n(선택)', '은행\n(선택)',
+          '예금주명\n(100자리이하)', '계좌번호\n(30자리이하)', '공급가액\n(17자리이하)\n(필수입력)',
+          '부가세액\n(17자리이하)', '공제액\n(금액 0원으로 고정)', '지출액\n(17자리이하)',
+          '지로번호\n(19자리이하)', 'CMS번호\n(20자리이하)', '대표채주\n(Y/N)',
+          '대표자명\n(100자리)', '우편번호\n(5자리)', '기본주소\n(75자이하)',
+          '상세주소\n(75자이하)', '전화번호\n(30자리이하)', '휴대폰번호\n(20자리이하)',
+          '입금명세(100자리)'
+        ];
 
-        const blob = await buildEhojoWorkbook(CUST_FORM_B64, custRows, 'V');
+        const aoa = [headers];
+        currentAggregated.forEach(p => {
+          aoa.push([
+            p.name,         // A: 거래처명 (출장자명)
+            '30:개인',      // B: 거래처구분
+            '',             // C: 사업자등록번호
+            '',             // D: 생년월일
+            '10:계좌이체',   // E: 입금유형
+            '',             // F: 은행 (공란)
+            p.name,         // G: 예금주명 (출장자명)
+            '',             // H: 계좌번호 (공란)
+            p.finalFee,     // I: 공급가액 (출장여비)
+            '', '', '', '', '', '', '', '', '', '', '', '', // J~U: 공란
+            depositNote     // V: 입금명세 ('출장여비(00월 관내)')
+          ]);
+        });
+
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+        const lastRow = aoa.length;
+        for (let r = 2; r <= lastRow; r++) {
+          if (ws[`I${r}`]) ws[`I${r}`].z = '#,##0';
+        }
+
+        // 드롭다운 목록 유효성 검사 추가 (B열: 거래처구분, E열: 입금유형)
+        ws['!dataValidation'] = [
+          {
+            sqref: `B2:B${lastRow}`,
+            type: 'list',
+            formula1: '"10:법인사업자,20:개인사업자,30:개인,40:기타"'
+          },
+          {
+            sqref: `E2:E${lastRow}`,
+            type: 'list',
+            formula1: '"10:계좌이체,20:대량이체,30:원천징수,40:고지서,50:CMS,60:수표,99:현금"'
+          }
+        ];
+
+        XLSX.utils.book_append_sheet(wb, ws, '거래처입력');
+        const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
         const suffix = selectedMonth === 'ALL' ? '전체' : selectedMonth;
         triggerBlobDownload(blob, `거래처_관내출장_${suffix}.xlsx`);
       } catch (err) {
