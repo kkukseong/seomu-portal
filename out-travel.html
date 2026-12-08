@@ -3,13 +3,198 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>관외출장 여비 정산 - 서무업무 지원 포털</title>
+  <title>관외출장 여비 계산기 - 서무업무 지원 포털</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx-populate@1.21.0/browser/xlsx-populate.min.js"></script>
   <script src="common.js"></script>
+  <style>
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-field label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+
+    .form-field input[type="text"],
+    .form-field input[type="datetime-local"],
+    .form-field select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      background: #ffffff;
+      color: var(--text-main);
+    }
+
+    .form-field input:focus,
+    .form-field select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(30, 58, 138, 0.12);
+    }
+
+    .route-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 720px) {
+      .route-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .check-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      cursor: pointer;
+      height: 40px;
+      user-select: none;
+    }
+
+    .check-card input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .check-card span {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .fee-edit-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .fee-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .fee-box-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .fee-box-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+
+    .fee-box-hint {
+      font-size: 0.75rem;
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .fee-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .fee-input-wrap input {
+      width: 100%;
+      padding: 9px 30px 9px 12px;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      font-size: 1.02rem;
+      font-weight: 700;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      background: #ffffff;
+    }
+
+    .fee-input-wrap .unit-won {
+      position: absolute;
+      right: 11px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text-sub);
+      pointer-events: none;
+    }
+
+    .total-result-bar {
+      margin-top: 20px;
+      background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%);
+      color: #ffffff;
+      border-radius: 14px;
+      padding: 20px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .total-meta {
+      font-size: 0.88rem;
+      color: #cbd5e1;
+      line-height: 1.6;
+    }
+
+    .total-meta strong {
+      color: #ffffff;
+    }
+
+    .total-amount-box {
+      text-align: right;
+    }
+
+    .total-amount-label {
+      font-size: 0.82rem;
+      color: #93c5fd;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .total-amount-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .total-amount-kor {
+      font-size: 0.84rem;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+  </style>
 </head>
 <body>
 
@@ -18,7 +203,7 @@
       <a href="index.html" class="brand">🏛️ 서무업무 지원 포털</a>
       <nav class="nav-tabs">
         <a href="index.html" class="nav-btn">홈</a>
-        <a href="local-travel.html" class="nav-btn">출장여비</a>
+        <a href="local-travel.html" class="nav-btn active">출장여비</a>
       </nav>
       <span class="security-tag">🔒 브라우저 저장 없음 · 100% 로컬 메모리 처리</span>
     </div>
@@ -30,14 +215,355 @@
       <a href="out-travel.html" class="sub-btn active">관외</a>
     </div>
 
-    <div class="card" style="text-align: center; padding: 60px 20px;">
-      <div style="font-size: 2.4rem; margin-bottom: 12px;">🚄</div>
-      <h2 style="font-size: 1.2rem; margin-bottom: 8px;">관외출장 여비 정산 (설계 대기 중)</h2>
-      <p style="color: var(--text-sub); font-size: 0.92rem;">
-        관외출장 인사랑 엑셀 양식 및 산출 규칙을 확정하면 이 파일(<code>out-travel.html</code>)에만 로직을 채워 넣습니다.
-      </p>
+    <!-- 1. 관외출장 여비 사전 계산기 -->
+    <div class="card">
+      <div class="card-header">
+        <h2>🧮 관외출장 여비 사전 계산기 (인사랑 기안 입력용)</h2>
+        <button type="button" class="btn btn-outline btn-sm" onclick="resetCalculator()">입력 초기화</button>
+      </div>
+
+      <!-- 출발지 / 도착지 / 네이버 지도 조회 -->
+      <div class="route-row">
+        <div class="form-field">
+          <label for="origin-input">출발지</label>
+          <input type="text" id="origin-input" value="수원시의회" placeholder="출발지 입력" />
+        </div>
+        <div class="form-field">
+          <label for="dest-input">도착지 (출장지)</label>
+          <input type="text" id="dest-input" placeholder="예: 서울특별시청, 국회의사당, 세종청사" onkeydown="if(event.key==='Enter') openNaverMapRoute()" />
+        </div>
+        <button type="button" class="btn btn-primary" style="height: 40px;" onclick="openNaverMapRoute()">🗺️ 네이버 지도 요금 조회</button>
+      </div>
+
+      <!-- 일시 / 차량 / 숙박 / 편도요금 조건 -->
+      <div class="calc-grid">
+        <div class="form-field">
+          <label for="start-dt">출발일시</label>
+          <input type="datetime-local" id="start-dt" onchange="recalculateAll()" />
+        </div>
+
+        <div class="form-field">
+          <label for="end-dt">도착(복귀)일시</label>
+          <input type="datetime-local" id="end-dt" onchange="recalculateAll()" />
+        </div>
+
+        <div class="form-field">
+          <label>차량 이용 구분</label>
+          <label class="check-card" for="official-car-chk">
+            <input type="checkbox" id="official-car-chk" onchange="recalculateAll()" />
+            <span>공무용 차량 이용 (일비 1/2 감액)</span>
+          </label>
+        </div>
+
+        <div class="form-field">
+          <label for="oneway-fare">대중교통 편도 요금 (네이버 지도 기준)</label>
+          <input type="text" id="oneway-fare" placeholder="편도 요금 숫자 입력 (왕복 자동×2)"
+            oninput="this.value = formatNumberInput(this.value); recalculateAll();" />
+        </div>
+
+        <div class="form-field">
+          <label for="lodging-mode">숙박비 산정 기준 (1박 이상 시 적용)</label>
+          <select id="lodging-mode" onchange="onLodgingModeChange()">
+            <option value="none">0원 (당일 출장 / 숙박비 없음)</option>
+            <option value="cap_other">상한액 - 그 외 지역 (1박 70,000원)</option>
+            <option value="cap_metro">상한액 - 광역시 (1박 80,000원)</option>
+            <option value="cap_seoul">상한액 - 서울특별시 (1박 100,000원)</option>
+            <option value="manual">직접입력 (영수증 실비)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="rule-box">
+        <strong>📌 자동 산출 기준 (유동 상황 시 아래 금액칸을 직접 클릭해 수정 가능):</strong><br>
+        • <strong>일비:</strong> 1일 25,000원 (공무용 차량 이용 시 12,500원) × 출장일수<br>
+        • <strong>식비:</strong> 복귀시각 12:00 이하 <strong>8,500원</strong> / 18:00 이하 <strong>17,000원</strong> / 18:01 이후 <strong>25,000원</strong> (다일 출장은 중간일 25,000원 합산)<br>
+        • <strong>운임:</strong> 편도 요금 입력 시 왕복(×2) 자동 반영 (편도만 청구 시 아래 운임칸 직접 수정)
+      </div>
+
+      <!-- 비목별 산출 결과 (유동적 직접 수정 가능 텍스트박스) -->
+      <div class="section-subtitle" style="margin-top: 22px;">
+        <span>✏️ 비목별 산출 내역 (필요 시 금액 직접 수정 가능)</span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="copyCalcSummary(this)">📋 산출 내역 텍스트 복사</button>
+      </div>
+
+      <div class="fee-edit-grid">
+        <div class="fee-box">
+          <div class="fee-box-top">
+            <span class="fee-box-title">일비</span>
+            <span class="fee-box-hint" id="hint-daily">0일</span>
+          </div>
+          <div class="fee-input-wrap">
+            <input type="text" id="fee-daily" value="0" oninput="onManualFeeEdit(this)" />
+            <span class="unit-won">원</span>
+          </div>
+        </div>
+
+        <div class="fee-box">
+          <div class="fee-box-top">
+            <span class="fee-box-title">식비</span>
+            <span class="fee-box-hint" id="hint-meal">-</span>
+          </div>
+          <div class="fee-input-wrap">
+            <input type="text" id="fee-meal" value="0" oninput="onManualFeeEdit(this)" />
+            <span class="unit-won">원</span>
+          </div>
+        </div>
+
+        <div class="fee-box">
+          <div class="fee-box-top">
+            <span class="fee-box-title">숙박비</span>
+            <span class="fee-box-hint" id="hint-lodging">0박</span>
+          </div>
+          <div class="fee-input-wrap">
+            <input type="text" id="fee-lodging" value="0" oninput="onManualFeeEdit(this)" />
+            <span class="unit-won">원</span>
+          </div>
+        </div>
+
+        <div class="fee-box">
+          <div class="fee-box-top">
+            <span class="fee-box-title">운임 (교통비)</span>
+            <span class="fee-box-hint" id="hint-fare">왕복 기준</span>
+          </div>
+          <div class="fee-input-wrap">
+            <input type="text" id="fee-fare" value="0" oninput="onManualFeeEdit(this)" />
+            <span class="unit-won">원</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 최종 합계 (수정 불가 결괏값) -->
+      <div class="total-result-bar">
+        <div class="total-meta" id="summary-meta-text">
+          출발일시와 도착일시를 선택하면 출장일수 및 여비가 자동 계산됩니다.
+        </div>
+        <div class="total-amount-box">
+          <div class="total-amount-label">최종 여비 합계 (1인 기준)</div>
+          <div class="total-amount-value" id="total-amount-display">0원</div>
+          <div class="total-amount-kor" id="total-amount-kor">(금영원)</div>
+        </div>
+      </div>
     </div>
   </main>
 
+  <script>
+    function parseCleanNumber(val) {
+      return Number(String(val || '0').replace(/[^0-9]/g, '')) || 0;
+    }
+
+    function formatNumberInput(val) {
+      const num = parseCleanNumber(val);
+      return num === 0 ? '' : num.toLocaleString();
+    }
+
+    function setFeeBoxValue(id, amount) {
+      const el = document.getElementById(id);
+      if (el) el.value = Number(amount || 0).toLocaleString();
+    }
+
+    // 네이버 지도 대중교통 길찾기 새 창 열기
+    function openNaverMapRoute() {
+      const origin = document.getElementById('origin-input').value.trim() || '수원시의회';
+      const dest = document.getElementById('dest-input').value.trim();
+
+      if (!dest) {
+        alert('도착지(출장지)를 먼저 입력해 주세요.');
+        document.getElementById('dest-input').focus();
+        return;
+      }
+
+      // 네이버 지도 길찾기(대중교통) 검색 URL
+      const url = `https://map.naver.com/p/directions/-/-/-/transit?c=13.00,0,0,0,dh&search=${encodeURIComponent(origin + ' ' + dest)}`;
+      // 출발지·도착지 검색 쿼리 방식 (가장 안정적으로 양쪽 입력창에 세팅됨)
+      const directUrl = `https://map.naver.com/v5/directions/-/-/-/transit?c=14138000,4478000,12,0,0,0,dh&startName=${encodeURIComponent(origin)}&endName=${encodeURIComponent(dest)}`;
+      window.open(directUrl, '_blank', 'noopener');
+    }
+
+    // 복귀 시각 기준 당일 식비 계산 (12:00 이하 8,500 / 18:00 이하 17,000 / 18:01 이후 25,000)
+    function getLastDayMealFee(endDateObj) {
+      const hh = endDateObj.getHours();
+      const mm = endDateObj.getMinutes();
+      const totalMinutes = hh * 60 + mm;
+
+      if (totalMinutes <= 12 * 60) {
+        return { fee: 8500, label: '12:00 이전 복귀 (8,500원)' };
+      } else if (totalMinutes <= 18 * 60) {
+        return { fee: 17000, label: '18:00 이전 복귀 (17,000원)' };
+      } else {
+        return { fee: 25000, label: '18:00 이후 복귀 (25,000원)' };
+      }
+    }
+
+    function onLodgingModeChange() {
+      recalculateAll();
+      if (document.getElementById('lodging-mode').value === 'manual') {
+        const lodgingInput = document.getElementById('fee-lodging');
+        lodgingInput.focus();
+        lodgingInput.select();
+      }
+    }
+
+    function recalculateAll() {
+      const startVal = document.getElementById('start-dt').value;
+      const endVal = document.getElementById('end-dt').value;
+      const isOfficialCar = document.getElementById('official-car-chk').checked;
+      const onewayFare = parseCleanNumber(document.getElementById('oneway-fare').value);
+      const lodgingMode = document.getElementById('lodging-mode').value;
+
+      // 운임 계산 (편도 × 2)
+      const roundTripFare = onewayFare * 2;
+      setFeeBoxValue('fee-fare', roundTripFare);
+      document.getElementById('hint-fare').textContent = onewayFare > 0
+        ? `편도 ${onewayFare.toLocaleString()}원 × 2`
+        : '왕복 기준';
+
+      if (!startVal || !endVal) {
+        updateTotalDisplay();
+        return;
+      }
+
+      const startDate = new Date(startVal);
+      const endDate = new Date(endVal);
+
+      if (endDate < startDate) {
+        document.getElementById('summary-meta-text').innerHTML =
+          '<span style="color:#fca5a5;">⚠️ 도착일시가 출발일시보다 빠릅니다. 일시를 다시 확인해 주세요.</span>';
+        return;
+      }
+
+      // 날짜 차이(박수 / 일수) 계산
+      const startDayZero = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+      const endDayZero = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+      const nights = Math.round((endDayZero - startDayZero) / (1000 * 60 * 60 * 24));
+      const days = nights + 1;
+
+      // 1. 일비
+      const dailyUnit = isOfficialCar ? 12500 : 25000;
+      const dailyTotal = days * dailyUnit;
+      setFeeBoxValue('fee-daily', dailyTotal);
+      document.getElementById('hint-daily').textContent = `${days}일 × ${dailyUnit.toLocaleString()}원`;
+
+      // 2. 식비
+      const lastDayMeal = getLastDayMealFee(endDate);
+      const mealTotal = (nights * 25000) + lastDayMeal.fee;
+      setFeeBoxValue('fee-meal', mealTotal);
+      document.getElementById('hint-meal').textContent = nights > 0
+        ? `${nights}일×25,000 + 막날 ${lastDayMeal.fee.toLocaleString()}`
+        : lastDayMeal.label;
+
+      // 3. 숙박비
+      let lodgingTotal = 0;
+      if (nights === 0 || lodgingMode === 'none') {
+        lodgingTotal = 0;
+        document.getElementById('hint-lodging').textContent = nights === 0 ? '당일 (0박)' : `${nights}박 (미지급)`;
+        setFeeBoxValue('fee-lodging', 0);
+      } else if (lodgingMode === 'cap_other') {
+        lodgingTotal = nights * 70000;
+        document.getElementById('hint-lodging').textContent = `${nights}박 × 70,000원`;
+        setFeeBoxValue('fee-lodging', lodgingTotal);
+      } else if (lodgingMode === 'cap_metro') {
+        lodgingTotal = nights * 80000;
+        document.getElementById('hint-lodging').textContent = `${nights}박 × 80,000원`;
+        setFeeBoxValue('fee-lodging', lodgingTotal);
+      } else if (lodgingMode === 'cap_seoul') {
+        lodgingTotal = nights * 100000;
+        document.getElementById('hint-lodging').textContent = `${nights}박 × 100,000원`;
+        setFeeBoxValue('fee-lodging', lodgingTotal);
+      } else if (lodgingMode === 'manual') {
+        document.getElementById('hint-lodging').textContent = `${nights}박 (직접입력)`;
+      }
+
+      updateTotalDisplay(nights, days);
+    }
+
+    function onManualFeeEdit(inputEl) {
+      const num = parseCleanNumber(inputEl.value);
+      inputEl.value = num.toLocaleString();
+      updateTotalDisplay();
+    }
+
+    function updateTotalDisplay(nightsArg, daysArg) {
+      const daily = parseCleanNumber(document.getElementById('fee-daily').value);
+      const meal = parseCleanNumber(document.getElementById('fee-meal').value);
+      const lodging = parseCleanNumber(document.getElementById('fee-lodging').value);
+      const fare = parseCleanNumber(document.getElementById('fee-fare').value);
+
+      const total = daily + meal + lodging + fare;
+      const kor = numberToKoreanStrict(total);
+
+      document.getElementById('total-amount-display').textContent = `${total.toLocaleString()}원`;
+      document.getElementById('total-amount-kor').textContent = `(금${kor}원)`;
+
+      const origin = document.getElementById('origin-input').value.trim() || '수원시의회';
+      const dest = document.getElementById('dest-input').value.trim() || '출장지 미입력';
+      const startVal = document.getElementById('start-dt').value.replace('T', ' ');
+      const endVal = document.getElementById('end-dt').value.replace('T', ' ');
+
+      if (startVal && endVal) {
+        const periodInfo = (typeof nightsArg === 'number') ? ` (${nightsArg}박 ${daysArg}일)` : '';
+        document.getElementById('summary-meta-text').innerHTML =
+          `<strong>구간:</strong> ${origin} ↔ ${dest}<br>` +
+          `<strong>기간:</strong> ${startVal} ~ ${endVal}${periodInfo}<br>` +
+          `<strong>내역:</strong> 일비 ${daily.toLocaleString()} + 식비 ${meal.toLocaleString()} + 숙박비 ${lodging.toLocaleString()} + 운임 ${fare.toLocaleString()}`;
+      }
+    }
+
+    function copyCalcSummary(btnEl) {
+      const origin = document.getElementById('origin-input').value.trim() || '수원시의회';
+      const dest = document.getElementById('dest-input').value.trim() || '-';
+      const startVal = document.getElementById('start-dt').value.replace('T', ' ') || '-';
+      const endVal = document.getElementById('end-dt').value.replace('T', ' ') || '-';
+      const daily = parseCleanNumber(document.getElementById('fee-daily').value);
+      const meal = parseCleanNumber(document.getElementById('fee-meal').value);
+      const lodging = parseCleanNumber(document.getElementById('fee-lodging').value);
+      const fare = parseCleanNumber(document.getElementById('fee-fare').value);
+      const total = daily + meal + lodging + fare;
+
+      const text =
+`[관외출장 여비 산출내역]
+- 구간: ${origin} ↔ ${dest}
+- 일시: ${startVal} ~ ${endVal}
+- 일비: ${daily.toLocaleString()}원
+- 식비: ${meal.toLocaleString()}원
+- 숙박비: ${lodging.toLocaleString()}원
+- 운임: ${fare.toLocaleString()}원
+- 합계: 금${total.toLocaleString()}원(금${numberToKoreanStrict(total)}원)`;
+
+      navigator.clipboard.writeText(text).then(() => {
+        const orig = btnEl.textContent;
+        btnEl.textContent = '✅ 복사 완료!';
+        setTimeout(() => { btnEl.textContent = orig; }, 1600);
+      });
+    }
+
+    function resetCalculator() {
+      document.getElementById('origin-input').value = '수원시의회';
+      document.getElementById('dest-input').value = '';
+      document.getElementById('start-dt').value = '';
+      document.getElementById('end-dt').value = '';
+      document.getElementById('official-car-chk').checked = false;
+      document.getElementById('oneway-fare').value = '';
+      document.getElementById('lodging-mode').value = 'none';
+      ['fee-daily', 'fee-meal', 'fee-lodging', 'fee-fare'].forEach(id => setFeeBoxValue(id, 0));
+      document.getElementById('hint-daily').textContent = '0일';
+      document.getElementById('hint-meal').textContent = '-';
+      document.getElementById('hint-lodging').textContent = '0박';
+      document.getElementById('hint-fare').textContent = '왕복 기준';
+      document.getElementById('summary-meta-text').textContent =
+        '출발일시와 도착일시를 선택하면 출장일수 및 여비가 자동 계산됩니다.';
+      updateTotalDisplay();
+    }
+
+    // 페이지 열릴 때 오늘 날짜 기본값(09:00 ~ 18:00) 세팅
+    (function initDefaultDateTime() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      document.getElementById('start-dt').value = `${yyyy}-${mm}-${dd}T09:00`;
+      document.getElementById('end-dt').value = `${yyyy}-${mm}-${dd}T18:00`;
+      recalculateAll();
+    })();
+  </script>
 </body>
 </html>
