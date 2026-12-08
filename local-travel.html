@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>관내출장 여비 정산 - 서무업무 지원 포털</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-populate@1.21.0/browser/xlsx-populate.min.js"></script>
+  <script src="common.js"></script>
+</head>
+<body>
+
+  <header>
+    <div class="nav-container">
+      <a href="index.html" class="brand">🏛️ 서무업무 지원 포털</a>
+      <nav class="nav-tabs">
+        <a href="index.html" class="nav-btn">홈</a>
+        <a href="local-travel.html" class="nav-btn active">출장여비</a>
+      </nav>
+      <span class="security-tag">🔒 브라우저 저장 없음 · 100% 로컬 메모리 처리</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="sub-tabs">
+      <a href="local-travel.html" class="sub-btn active">관내</a>
+      <a href="out-travel.html" class="sub-btn">관외</a>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2>관내출장 여비정산 엑셀 자동 취합</h2>
+        <button type="button" class="btn btn-outline" id="reset-file-btn" style="display: none;" onclick="resetExcelData()">다른 파일 올리기</button>
+      </div>
+
+      <div class="drop-zone" id="drop-zone" onclick="document.getElementById('excel-input').click()">
+        <div class="drop-zone-icon">📂</div>
+        <div class="drop-zone-title">인사랑 「근무지내출장여비정산신청」 엑셀 파일을 이곳에 드래그하세요</div>
+        <div class="drop-zone-desc">또는 클릭하여 파일 선택 (.xlsx, .xls)</div>
+        <input type="file" id="excel-input" accept=".xlsx,.xls" style="display: none;" onchange="handleFileSelect(event)" />
+      </div>
+
+      <div class="rule-box">
+        <strong>📌 자동 정산 및 보안 처리 원칙:</strong><br>
+        1. <strong>무저장 로컬 처리:</strong> 업로드된 파일·비밀번호·계좌정보는 서버나 브라우저 저장소에 저장되지 않고, 창을 닫으면 즉시 소멸합니다.<br>
+        2. <strong>대상 추출 및 상한 보정:</strong> <code>결재완료</code> &amp; <code>여비 &gt; 0</code> 건만 추출하며, 동일자 2회 이상 출장은 일일 <strong>최대 20,000원</strong> 상한을 적용합니다.<br>
+        3. <strong>e호조 서식 자동 생성:</strong> <code>여비상세(TravalBackForm_2.0)</code>와 <code>거래처(CustForm_2.0)</code> 표준 코드 및 계좌정보가 자동 반영됩니다.
+      </div>
+    </div>
+
+    <div class="card" id="result-card" style="display: none;">
+      <div class="toolbar">
+        <div class="filter-group">
+          <label for="month-filter">정산 대상 월 선택:</label>
+          <select id="month-filter" onchange="processAndRender()">
+            <option value="ALL">전체 기간 합산</option>
+          </select>
+          <span id="file-name-label" style="font-size: 0.82rem; color: var(--text-sub);"></span>
+        </div>
+
+        <div class="btn-group">
+          <button type="button" class="btn btn-travel-excel" onclick="downloadTravelDetailExcel()">📥 여비상세 엑셀 다운로드</button>
+          <button type="button" class="btn btn-cust-excel" onclick="downloadCustomerExcel()">📥 거래처 엑셀 다운로드</button>
+        </div>
+      </div>
+
+      <div class="summary-strip">
+        <div class="stat-item">
+          <div class="stat-label">지급 대상 인원</div>
+          <div class="stat-value" id="stat-people">0명</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">유효 출장 건수</div>
+          <div class="stat-value" id="stat-trips">0건</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">최종 지급 여비 총액</div>
+          <div class="stat-value" id="stat-total-money">0원</div>
+        </div>
+      </div>
+
+      <div class="draft-section">
+        <div class="draft-block">
+          <div class="draft-block-header">
+            <span class="draft-block-title">📝 품의 제목</span>
+            <button type="button" class="btn btn-primary btn-sm" onclick="copyElementText('draft-title-text', this)">제목 복사</button>
+          </div>
+          <textarea id="draft-title-text" class="draft-textarea" rows="1" readonly></textarea>
+        </div>
+
+        <div class="draft-block">
+          <div class="draft-block-header">
+            <span class="draft-block-title">📄 품의 내용</span>
+            <button type="button" class="btn btn-primary btn-sm" onclick="copyElementText('draft-body-text', this)">내용 복사</button>
+          </div>
+          <textarea id="draft-body-text" class="draft-textarea" rows="6" readonly></textarea>
+        </div>
+      </div>
+
+      <div class="section-subtitle">
+        <span>📋 출장자별 여비 정산 내역</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>출장자</th>
+              <th>식별번호</th>
+              <th>부서</th>
+              <th>출장시작일</th>
+              <th>출장종료일</th>
+              <th>출장지</th>
+              <th>출장목적</th>
+              <th>건수</th>
+              <th>최종 여비</th>
+            </tr>
+          </thead>
+          <tbody id="result-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="account-section">
+        <div class="section-subtitle">
+          <span>🏦 출장자별 지급 계좌 매칭 <small style="font-weight: 500; color: var(--text-sub);">(암호 걸린 계좌 마스터 엑셀 그대로 드래그 가능)</small></span>
+        </div>
+
+        <div class="master-upload-bar" id="master-drop-zone">
+          <div class="master-upload-info">
+            <strong>🔐 직원 계좌 마스터 파일 일괄 매칭</strong>
+            <span id="master-status" class="master-status-badge" style="display: none;"></span><br>
+            비밀번호가 설정된 마스터 엑셀(.xlsx)을 <strong>그대로 드래그하거나 선택</strong>하면 비밀번호 입력 후 자동 매칭됩니다.
+          </div>
+          <div class="btn-group">
+            <button type="button" class="btn btn-outline btn-sm" onclick="downloadMasterTemplate(currentAggregated)">📄 계좌 마스터 양식 받기</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('master-excel-input').click()">📂 마스터 파일 올리기</button>
+            <input type="file" id="master-excel-input" accept=".xlsx,.xls,.csv" style="display: none;" onchange="handleMasterFileSelect(event)" />
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>No.</th>
+                <th>출장자</th>
+                <th>식별번호</th>
+                <th>지급 여비</th>
+                <th>은행 선택 (CustForm 표준코드)</th>
+                <th>계좌번호 (하이픈 없이 숫자만 입력)</th>
+              </tr>
+            </thead>
+            <tbody id="account-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="pw-modal">
+    <div class="modal-box">
+      <h3>🔒 암호화된 엑셀 파일 잠금 해제</h3>
+      <p>계좌 마스터 파일의 열기 비밀번호를 입력해 주세요. 입력된 비밀번호는 저장되지 않습니다.</p>
+      <input type="password" id="excel-password-input" placeholder="비밀번호 입력 후 Enter" onkeydown="if(event.key==='Enter') submitExcelPassword(renderAccountInputs)" />
+      <div class="modal-error" id="pw-modal-error"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closePasswordModal()">취소</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitExcelPassword(renderAccountInputs)">잠금 해제 및 불러오기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let rawValidRows = [];
+    let currentAggregated = [];
+    let uploadedFileName = '';
+
+    const dropZone = document.getElementById('drop-zone');
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('dragover'); });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) readExcelFile(e.dataTransfer.files[0]);
+    });
+
+    function handleFileSelect(e) {
+      if (e.target.files && e.target.files.length > 0) readExcelFile(e.target.files[0]);
+    }
+
+    function handleMasterFileSelect(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (evt) {
+        const arrayBuffer = evt.target.result;
+        const uint8Arr = new Uint8Array(arrayBuffer);
+
+        if (file.name.toLowerCase().endsWith('.xlsx') && isOleEncryptedFile(uint8Arr)) {
+          e.target.value = '';
+          openPasswordModal(arrayBuffer);
+          return;
+        }
+
+        try {
+          const workbook = XLSX.read(uint8Arr, { type: 'array' });
+          const sheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+          parseMasterWorkbookRows(rows, renderAccountInputs);
+        } catch (err) {
+          openPasswordModal(arrayBuffer);
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    const masterDropZone = document.getElementById('master-drop-zone');
+    masterDropZone.addEventListener('dragover', (e) => { e.preventDefault(); masterDropZone.style.background = '#dcfce7'; });
+    masterDropZone.addEventListener('dragleave', () => { masterDropZone.style.background = '#f0fdf4'; });
+    masterDropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      masterDropZone.style.background = '#f0fdf4';
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        handleMasterFileSelect({ target: { files: e.dataTransfer.files } });
+      }
+    });
+
+    function resetExcelData() {
+      rawValidRows = [];
+      currentAggregated = [];
+      document.getElementById('excel-input').value = '';
+      document.getElementById('result-card').style.display = 'none';
+      document.getElementById('drop-zone').style.display = 'block';
+      document.getElementById('reset-file-btn').style.display = 'none';
+    }
+
+    function readExcelFile(file) {
+      uploadedFileName = file.name;
+      const reader = new FileReader();
+
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+
+          let headerRowIdx = rows.findIndex(r =>
+            Array.isArray(r) &&
+            r.some(cell => String(cell).trim() === '출장자') &&
+            r.some(cell => String(cell).trim() === '결재상태')
+          );
+
+          if (headerRowIdx === -1) {
+            alert('인사랑 근무지내출장 여비정산신청 양식을 인식하지 못했습니다. 파일 형식을 확인해 주세요.');
+            return;
+          }
+
+          const headers = rows[headerRowIdx].map(h => String(h).trim());
+          const idxName = headers.findIndex(h => h === '출장자');
+          const idxId = headers.findIndex(h => h === '식별번호');
+          const idxDept = headers.findIndex(h => h === '부서');
+          const idxStart = headers.findIndex(h => h === '출장시작일');
+          const idxEnd = headers.findIndex(h => h === '출장종료일');
+          const idxPlace = headers.findIndex(h => h === '출장지');
+          const idxPurpose = headers.findIndex(h => h === '출장목적');
+          const idxFee = headers.findIndex(h => h === '여비' || h.startsWith('여비'));
+          const idxStatus = headers.findIndex(h => h === '결재상태');
+
+          const parsed = [];
+          const monthSet = new Set();
+
+          for (let i = headerRowIdx + 1; i < rows.length; i++) {
+            const r = rows[i];
+            const name = String(r[idxName] || '').trim();
+            if (!name) continue;
+
+            const status = String(r[idxStatus] || '').trim();
+            const feeNum = Number(String(r[idxFee] || '0').replace(/[^0-9.-]/g, '')) || 0;
+            if (status !== '결재완료' || feeNum <= 0) continue;
+
+            const startStr = formatExcelDateTime(r[idxStart]);
+            const endStr = formatExcelDateTime(r[idxEnd]);
+            const dateOnly = startStr.slice(0, 10);
+            const yearMonth = startStr.slice(0, 7);
+
+            if (yearMonth && yearMonth.length === 7) monthSet.add(yearMonth);
+
+            parsed.push({
+              name,
+              empId: String(r[idxId] || '').trim(),
+              dept: String(r[idxDept] || '').trim(),
+              startStr,
+              endStr,
+              dateOnly,
+              yearMonth,
+              place: String(r[idxPlace] || '').trim(),
+              purpose: String(r[idxPurpose] || '').trim(),
+              fee: feeNum
+            });
+          }
+
+          if (parsed.length === 0) {
+            alert('조건(결재완료 및 여비 0원 초과)에 해당하는 유효 출장 데이터가 없습니다.');
+            return;
+          }
+
+          rawValidRows = parsed;
+
+          const sortedMonths = Array.from(monthSet).sort().reverse();
+          const selectEl = document.getElementById('month-filter');
+          selectEl.innerHTML = `<option value="ALL">전체 기간 (${parsed.length}건)</option>` +
+            sortedMonths.map(m => `<option value="${m}">${m.replace('-', '년 ')}월</option>`).join('');
+
+          if (sortedMonths.length > 0) selectEl.value = sortedMonths[0];
+
+          document.getElementById('file-name-label').textContent = `파일: ${uploadedFileName}`;
+          document.getElementById('drop-zone').style.display = 'none';
+          document.getElementById('reset-file-btn').style.display = 'inline-block';
+          document.getElementById('result-card').style.display = 'block';
+
+          processAndRender();
+        } catch (err) {
+          console.error(err);
+          alert('엑셀 파일을 읽는 중 오류가 발생했습니다.');
+        }
+      };
+
+      reader.readAsArrayBuffer(file);
+    }
+
+    function appendDeung(text) {
+      const clean = text.trim();
+      if (!clean) return '등';
+      return clean.endsWith('등') ? clean : `${clean} 등`;
+    }
+
+    function processAndRender() {
+      const selectedMonth = document.getElementById('month-filter').value;
+      const filtered = selectedMonth === 'ALL'
+        ? rawValidRows
+        : rawValidRows.filter(item => item.yearMonth === selectedMonth);
+
+      const personMap = new Map();
+      filtered.forEach(item => {
+        const key = `${item.empId}_${item.name}`;
+        if (!personMap.has(key)) personMap.set(key, []);
+        personMap.get(key).push(item);
+      });
+
+      const aggregated = [];
+      personMap.forEach((trips, key) => {
+        trips.sort((a, b) => a.startStr.localeCompare(b.startStr));
+        const earliest = trips[0];
+        const count = trips.length;
+
+        const dailyMap = new Map();
+        let rawSum = 0;
+        trips.forEach(t => {
+          rawSum += t.fee;
+          dailyMap.set(t.dateOnly, (dailyMap.get(t.dateOnly) || 0) + t.fee);
+        });
+
+        let finalFee = 0;
+        dailyMap.forEach(daySum => { finalFee += Math.min(daySum, 20000); });
+        const cappedDiff = rawSum - finalFee;
+
+        aggregated.push({
+          personKey: key,
+          name: earliest.name,
+          empId: earliest.empId,
+          dept: earliest.dept,
+          startStr: earliest.startStr,
+          endStr: earliest.endStr,
+          startDate8: earliest.startStr.slice(0, 10).replace(/-/g, ''),
+          endDate8: earliest.endStr.slice(0, 10).replace(/-/g, ''),
+          place: count >= 2 ? appendDeung(earliest.place) : earliest.place,
+          purpose: count >= 2 ? appendDeung(earliest.purpose) : earliest.purpose,
+          count,
+          rawSum,
+          finalFee,
+          cappedDiff
+        });
+      });
+
+      aggregated.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+      currentAggregated = aggregated;
+
+      renderTableAndSummary(filtered);
+      renderAccountInputs();
+    }
+
+    function updateDraftText(filteredRows, totalMoney) {
+      const selectedMonth = document.getElementById('month-filter').value;
+      const monthList = Array.from(new Set(filteredRows.map(r => r.yearMonth).filter(Boolean))).sort();
+
+      let titleYm = '';
+      let periodText = '';
+
+      if (selectedMonth !== 'ALL') {
+        const [y, m] = selectedMonth.split('-');
+        const lastDay = getLastDayOfMonth(y, m);
+        titleYm = `${y}년 ${m}월`;
+        periodText = `${y}. ${m}. 1. ~ ${y}. ${m}. ${lastDay}.`;
+      } else if (monthList.length > 0) {
+        const firstYm = monthList[0];
+        const lastYm = monthList[monthList.length - 1];
+        const [fy, fm] = firstYm.split('-');
+        const [ly, lm] = lastYm.split('-');
+        const lastDay = getLastDayOfMonth(ly, lm);
+
+        if (firstYm === lastYm) titleYm = `${fy}년 ${fm}월`;
+        else if (fy === ly) titleYm = `${fy}년 ${fm}월~${lm}월`;
+        else titleYm = `${fy}년 ${fm}월~${ly}년 ${lm}월`;
+
+        periodText = `${fy}. ${fm}. 1. ~ ${ly}. ${lm}. ${lastDay}.`;
+      } else {
+        titleYm = '2026년 00월';
+        periodText = '2026. 00. 1. ~ 2026. 00. 31.';
+      }
+
+      const korMoney = numberToKoreanStrict(totalMoney);
+      const peopleCount = currentAggregated.length;
+      const firstName = peopleCount > 0 ? currentAggregated[0].name : '';
+      const peopleText = peopleCount === 0
+        ? '0인'
+        : peopleCount === 1
+          ? `${firstName} 1인`
+          : `${firstName} 등 ${peopleCount}인`;
+
+      const titleStr = `${titleYm} 의사담당관 직원 관내출장 여비 지급`;
+      const bodyStr =
+`${titleYm} 의사담당관 직원 관내출장 여비를 아래와 같이 지급하고자 합니다.
+
+1. 출장기간: ${periodText}
+2. 지급비용: 금${totalMoney.toLocaleString()}원(금${korMoney}원)
+3. 출장인원: ${peopleText}`;
+
+      document.getElementById('draft-title-text').value = titleStr;
+      document.getElementById('draft-body-text').value = bodyStr;
+    }
+
+    function renderTableAndSummary(filteredRows) {
+      const tbody = document.getElementById('result-tbody');
+      let totalMoney = 0;
+
+      tbody.innerHTML = currentAggregated.map((p, idx) => {
+        totalMoney += p.finalFee;
+        const capBadge = p.cappedDiff > 0
+          ? `<br><span class="badge-cap">동일자 2만 원 상한 적용 (-${p.cappedDiff.toLocaleString()}원)</span>`
+          : '';
+
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${p.name}</strong></td>
+            <td>${p.empId}</td>
+            <td>${p.dept}</td>
+            <td>${p.startStr}</td>
+            <td>${p.endStr}</td>
+            <td class="td-wrap">${p.place}</td>
+            <td class="td-wrap">${p.purpose}</td>
+            <td>${p.count}건</td>
+            <td><strong>${p.finalFee.toLocaleString()}원</strong>${capBadge}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('stat-people').textContent = `${currentAggregated.length}명`;
+      document.getElementById('stat-trips').textContent = `${filteredRows.length}건`;
+      document.getElementById('stat-total-money').textContent = `${totalMoney.toLocaleString()}원`;
+
+      updateDraftText(filteredRows, totalMoney);
+    }
+
+    function renderAccountInputs() {
+      const tbody = document.getElementById('account-tbody');
+
+      tbody.innerHTML = currentAggregated.map((p, idx) => {
+        const info = getPersonAccount(p);
+        const bankOptions = `<option value="">-- 은행 선택 --</option>` +
+          EHOJO_BANK_CODES.map(code => {
+            const selected = info.bank === code ? 'selected' : '';
+            return `<option value="${code}" ${selected}>${code}</option>`;
+          }).join('');
+
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${p.name}</strong></td>
+            <td>${p.empId}</td>
+            <td>${p.finalFee.toLocaleString()}원</td>
+            <td>
+              <select class="bank-select" data-key="${p.personKey}" onchange="onAccountFieldChange('${p.personKey}')">
+                ${bankOptions}
+              </select>
+            </td>
+            <td>
+              <input type="text" class="acct-input" data-key="${p.personKey}"
+                value="${info.accountNum || ''}"
+                placeholder="하이픈(-) 없이 숫자만 입력"
+                oninput="this.value = this.value.replace(/[^0-9]/g, ''); onAccountFieldChange('${p.personKey}')" />
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function onAccountFieldChange(personKey) {
+      const bankEl = document.querySelector(`.bank-select[data-key="${personKey}"]`);
+      const acctEl = document.querySelector(`.acct-input[data-key="${personKey}"]`);
+      const bankVal = bankEl ? bankEl.value : '';
+      const acctVal = acctEl ? acctEl.value.replace(/[^0-9]/g, '') : '';
+      sessionAccountEdits.set(personKey, { bank: bankVal, accountNum: acctVal });
+    }
+
+    function downloadTravelDetailExcel() {
+      try {
+        if (!currentAggregated || currentAggregated.length === 0) {
+          alert('다운로드할 정산 데이터가 없습니다.');
+          return;
+        }
+
+        const selectedMonth = document.getElementById('month-filter').value;
+        const headers = [
+          '출장자명\n(100자리이하)', '계좌번호\n(30자리이하)', '직급명\n(100자리이하)',
+          '출장목적\n(100자리이하)', '정산유형\n(선택)', '일자\n(8자리)',
+          '출발지\n(100자리이하)', '경유지\n(100자리이하)', '도착지\n(100자리이하)',
+          '교통편\n(선택)', '종별\n(100자리이하)', '등급\n(100자리이하)',
+          '거리\n(10자리이하)', '요금\n(17자리이하)', '출장시작일\n(8자리)',
+          '출장종료일\n(8자리)', '식비\n(17자리이하)', '숙박료\n(17자리이하)',
+          '일비\n(17자리이하)', '현지교통비\n(사용하지 않는 항목)', '기타\n(사용하지 않는 항목)',
+          '계\n(17자리이하)', '청구 및 수령액\n(17자리이하)', '실국명\n(100자리이하)',
+          '부서명\n(100자리이하)'
+        ];
+
+        const aoa = [headers];
+        currentAggregated.forEach(p => {
+          const acct = getPersonAccount(p);
+          aoa.push([
+            p.name, acct.accountNum || '', '', p.purpose, '001:할인정액',
+            Number(p.startDate8), '수원시의회', '없음', p.place, '002:자가',
+            '', '', '', '', Number(p.startDate8), Number(p.endDate8),
+            '', '', p.finalFee, '', '', p.finalFee, p.finalFee, '의회사무국', '의사담당관'
+          ]);
+        });
+
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+        const lastRow = aoa.length;
+        for (let r = 2; r <= lastRow; r++) {
+          if (ws[`B${r}`]) ws[`B${r}`].z = '@';
+          ['F', 'O', 'P'].forEach(col => { if (ws[`${col}${r}`]) ws[`${col}${r}`].z = '####-##-##'; });
+          ['S', 'V', 'W'].forEach(col => { if (ws[`${col}${r}`]) ws[`${col}${r}`].z = '#,##0'; });
+        }
+
+        ws['!dataValidation'] = [
+          { sqref: `E2:E${lastRow}`, type: 'list', formula1: '"001:할인정액,002:실비,003:상한액1/2추가,004:상한액3/10추가"' },
+          { sqref: `J2:J${lastRow}`, type: 'list', formula1: '"001:없음,002:자가,003:버스,004:철도,005:항공,006:선박"' }
+        ];
+
+        XLSX.utils.book_append_sheet(wb, ws, '여비상세입력');
+        const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
+        const suffix = selectedMonth === 'ALL' ? '전체' : selectedMonth;
+        triggerBlobDownload(blob, `여비상세_관내출장_${suffix}.xlsx`);
+      } catch (err) {
+        console.error(err);
+        alert('여비상세 엑셀 생성 중 오류가 발생했습니다: ' + err.message);
+      }
+    }
+
+    function downloadCustomerExcel() {
+      try {
+        if (!currentAggregated || currentAggregated.length === 0) {
+          alert('다운로드할 정산 데이터가 없습니다.');
+          return;
+        }
+
+        const selectedMonth = document.getElementById('month-filter').value;
+        const monthTag = selectedMonth === 'ALL' ? '전체' : `${selectedMonth.slice(5, 7)}월`;
+        const depositNote = `출장여비(${monthTag} 관내)`;
+
+        const headers = [
+          '거래처명\n(100자리이하)\n(필수입력)', '거래처구분\n(필수입력)', '사업자등록번호\n(10자리)',
+          '생년월일\n(8자리)', '입금유형\n(선택)', '은행\n(선택)',
+          '예금주명\n(100자리이하)', '계좌번호\n(30자리이하)', '공급가액\n(17자리이하)\n(필수입력)',
+          '부가세액\n(17자리이하)', '공제액\n(금액 0원으로 고정)', '지출액\n(17자리이하)',
+          '지로번호\n(19자리이하)', 'CMS번호\n(20자리이하)', '대표채주\n(Y/N)',
+          '대표자명\n(100자리)', '우편번호\n(5자리)', '기본주소\n(75자이하)',
+          '상세주소\n(75자이하)', '전화번호\n(30자리이하)', '휴대폰번호\n(20자리이하)',
+          '입금명세(100자리)'
+        ];
+
+        const aoa = [headers];
+        currentAggregated.forEach(p => {
+          const acct = getPersonAccount(p);
+          aoa.push([
+            p.name, '30:개인', '', '', '10:계좌이체', acct.bank || '',
+            p.name, acct.accountNum || '', p.finalFee,
+            '', '', '', '', '', '', '', '', '', '', '', '', depositNote
+          ]);
+        });
+
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+        const lastRow = aoa.length;
+        for (let r = 2; r <= lastRow; r++) {
+          if (ws[`H${r}`]) ws[`H${r}`].z = '@';
+          if (ws[`I${r}`]) ws[`I${r}`].z = '#,##0';
+        }
+
+        ws['!dataValidation'] = [
+          { sqref: `B2:B${lastRow}`, type: 'list', formula1: '"10:법인사업자,20:개인사업자,30:개인,40:기타"' },
+          { sqref: `E2:E${lastRow}`, type: 'list', formula1: '"10:계좌이체,20:대량이체,30:원천징수,40:고지서,50:CMS,60:수표,99:현금"' }
+        ];
+
+        XLSX.utils.book_append_sheet(wb, ws, '거래처입력');
+        const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
+        const suffix = selectedMonth === 'ALL' ? '전체' : selectedMonth;
+        triggerBlobDownload(blob, `거래처_관내출장_${suffix}.xlsx`);
+      } catch (err) {
+        console.error(err);
+        alert('거래처 엑셀 생성 중 오류가 발생했습니다: ' + err.message);
+      }
+    }
+  </script>
+</body>
+</html>
