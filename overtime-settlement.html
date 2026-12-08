@@ -6,10 +6,30 @@
   <title>초과근무수당 정산 - 서무업무 지원 포털</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
   <link rel="stylesheet" href="style.css">
-  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx-populate@1.21.0/browser/xlsx-populate.min.js"></script>
-  <script src="common.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx-populate@1.21.0/browser/xlsx-populate.min.js"></script>
+  <script defer src="common.js"></script>
   <style>
+    .engine-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      color: #065f46;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .engine-banner.error {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #991b1b;
+    }
     .upload-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
@@ -17,10 +37,14 @@
     }
     .upload-box {
       background: #f8fafc;
-      border: 1.5px dashed #cbd5e1;
+      border: 2px dashed #cbd5e1;
       border-radius: 10px;
       padding: 18px;
       transition: border-color 0.2s, background 0.2s;
+    }
+    .upload-box.dragover {
+      border-color: #2563eb;
+      background: #dbeafe;
     }
     .upload-box.loaded {
       border-style: solid;
@@ -38,10 +62,49 @@
       color: #475569;
       line-height: 1.5;
     }
+    .file-label-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+      user-select: none;
+    }
+    .file-label-primary {
+      background: #1d4ed8;
+      color: #fff;
+    }
+    .file-label-primary:hover {
+      background: #1e40af;
+    }
+    .file-label-secondary {
+      background: #fff;
+      color: #1e293b;
+      border-color: #cbd5e1;
+    }
+    .file-label-secondary:hover {
+      background: #f1f5f9;
+    }
+    .visually-hidden-file {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
     .status-pill {
       display: inline-block;
-      margin-top: 8px;
-      font-size: 0.82rem;
+      margin-top: 10px;
+      font-size: 0.83rem;
       font-weight: 600;
       padding: 4px 10px;
       border-radius: 999px;
@@ -310,6 +373,12 @@
       <p>인사랑 <strong>초과근무정산내역</strong>과 <strong>직원 계좌 마스터(전입·파견 구분 포함)</strong>를 결합해 시트별 복붙 데이터 및 엑셀 파일을 생성합니다.</p>
     </section>
 
+    <!-- 실시간 엔진 상태 배너 -->
+    <div id="engine-status-banner" class="engine-banner">
+      <span id="engine-status-text">⏳ 스크립트 초기화 중...</span>
+      <span style="font-size:0.8rem; opacity:0.85;">내장 .xls/.xlsx 파서 탑재 · 드래그 앤 드롭 지원</span>
+    </div>
+
     <!-- 1. 파일 업로드 영역 -->
     <section class="card">
       <div class="card-header">
@@ -320,23 +389,23 @@
         <!-- 좌측: 초과근무정산내역 업로드 -->
         <div id="raw-upload-box" class="upload-box">
           <h4>📂 ① 초과근무정산내역 파일 (.xls / .xlsx)</h4>
-          <p>인사랑에서 내려받은 당월 <code>초과근무정산내역</code> 엑셀 파일을 선택하세요. (구형 .xls 및 암호 설정 파일 모두 자동 지원)</p>
-          <input type="file" id="raw-overtime-input" accept=".xls,.xlsx" hidden onchange="handleRawOvertimeFile(this.files[0])">
-          <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('raw-overtime-input').click()">
-            초과근무정산내역 선택
-          </button>
+          <p>버튼을 눌러 <code>초과근무정산내역</code> 파일을 선택하거나, <strong>이 점선 박스 위로 파일을 끌어다 놓으세요.</strong></p>
+          <input type="file" id="raw-overtime-input" class="visually-hidden-file" accept=".xls,.xlsx">
+          <label for="raw-overtime-input" class="file-label-btn file-label-primary">
+            📂 초과근무정산내역 선택
+          </label>
           <div id="raw-file-status" style="display:none;" class="status-pill"></div>
         </div>
 
         <!-- 우측: 직원 계좌 마스터 관리 -->
         <div id="master-upload-box" class="upload-box">
           <h4>📒 ② 직원 계좌 마스터 파일 (전입·파견 구분 및 은행·계좌)</h4>
-          <p>마스터 엑셀을 올리면 <strong>전입/파견 구분·은행·계좌번호</strong>가 자동 매칭됩니다. (기존 <code>부서별인사랑파일</code>을 전입·파견 각각 올려도 자동 추출 및 병합)</p>
-          <div style="display:flex; flex-wrap:wrap; gap:8px;">
-            <input type="file" id="emp-master-input" accept=".xls,.xlsx" hidden onchange="handleEmpMasterFile(this.files[0])">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('emp-master-input').click()">
+          <p>마스터 엑셀을 선택하거나 이 박스 위로 끌어다 놓으세요. (기존 <code>부서별인사랑파일</code>을 전입·파견 각각 올려도 자동 추출)</p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            <input type="file" id="emp-master-input" class="visually-hidden-file" accept=".xls,.xlsx">
+            <label for="emp-master-input" class="file-label-btn file-label-secondary">
               📂 마스터 / 기존파일 불러오기
-            </button>
+            </label>
             <button type="button" class="btn btn-secondary btn-sm" onclick="downloadEmpMasterExcel()">
               📄 직원 계좌 마스터 받기
             </button>
@@ -605,6 +674,16 @@
   </div>
 
   <script>
+    // 전역 오류 화면 직출력 진단기
+    window.addEventListener('error', function(ev) {
+      const banner = document.getElementById('engine-status-banner');
+      const txt = document.getElementById('engine-status-text');
+      if (banner && txt) {
+        banner.classList.add('error');
+        txt.textContent = '⚠️ 스크립트 오류 감지: ' + (ev.message || '알 수 없는 오류');
+      }
+    });
+
     const DEFAULT_UNIT_RATES = {
       '5급': 16053,
       '6급': 13692,
@@ -639,7 +718,7 @@
       '시선제임기제마급': 150
     };
 
-    let unitRates = { ...DEFAULT_UNIT_RATES };
+    let unitRates = Object.assign({}, DEFAULT_UNIT_RATES);
     let employeeRecords = [];
     let empMasterMap = new Map();
     let loadedLegacyGroups = new Set();
@@ -655,12 +734,84 @@
     let pendingEncryptedPurpose = null;
     let pendingEncryptedFileName = '';
 
-    document.addEventListener('DOMContentLoaded', () => {
+    function initOvertimePage() {
       renderUnitRateInputs();
-    });
+      bindUploadInputsAndDragDrop();
+
+      const banner = document.getElementById('engine-status-banner');
+      const txt = document.getElementById('engine-status-text');
+      if (banner && txt) {
+        banner.classList.remove('error');
+        txt.textContent = '🟢 초과근무정산 엔진 정상 작동 중 · 파일을 선택하거나 끌어다 놓으세요.';
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initOvertimePage);
+    } else {
+      initOvertimePage();
+    }
+
+    function bindUploadInputsAndDragDrop() {
+      const rawInput = document.getElementById('raw-overtime-input');
+      const rawBox = document.getElementById('raw-upload-box');
+      if (rawInput) {
+        rawInput.addEventListener('change', function() {
+          if (this.files && this.files[0]) {
+            handleRawOvertimeFile(this.files[0]);
+            this.value = '';
+          }
+        });
+      }
+      if (rawBox) {
+        setupDropZone(rawBox, function(file) {
+          handleRawOvertimeFile(file);
+        });
+      }
+
+      const masterInput = document.getElementById('emp-master-input');
+      const masterBox = document.getElementById('master-upload-box');
+      if (masterInput) {
+        masterInput.addEventListener('change', function() {
+          if (this.files && this.files[0]) {
+            handleEmpMasterFile(this.files[0]);
+            this.value = '';
+          }
+        });
+      }
+      if (masterBox) {
+        setupDropZone(masterBox, function(file) {
+          handleEmpMasterFile(file);
+        });
+      }
+    }
+
+    function setupDropZone(boxEl, onFileDrop) {
+      ['dragenter', 'dragover'].forEach(evtName => {
+        boxEl.addEventListener(evtName, function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          boxEl.classList.add('dragover');
+        });
+      });
+      ['dragleave', 'drop'].forEach(evtName => {
+        boxEl.addEventListener(evtName, function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          boxEl.classList.remove('dragover');
+        });
+      });
+      boxEl.addEventListener('drop', function(e) {
+        const dt = e.dataTransfer;
+        if (dt && dt.files && dt.files[0]) {
+          onFileDrop(dt.files[0]);
+        }
+      });
+    }
 
     function renderUnitRateInputs() {
       const grid = document.getElementById('unit-rate-grid');
+      if (!grid) return;
       grid.innerHTML = Object.keys(unitRates).map(rank => `
         <div class="rate-item">
           <span>${escapeHtml(rank)}</span>
@@ -725,7 +876,7 @@
     }
 
     // ============================================================
-    // 내장 순수 JS BIFF8 (.xls) 파서 (인사랑 .xls 100% 호환)
+    // 내장 순수 JS BIFF8 (.xls) 파서 (외부 CDN 없이 100% 로컬 작동)
     // ============================================================
     function decodeRkValue(rk) {
       const isDiv100 = (rk & 1) !== 0;
@@ -1012,7 +1163,6 @@
       const uint8 = new Uint8Array(buf);
       const isOle2 = uint8.length >= 4 && uint8[0] === 0xD0 && uint8[1] === 0xCF && uint8[2] === 0x11 && uint8[3] === 0xE0;
 
-      // 1순위: 구형 .xls(OLE2)인 경우 내장 BIFF8 파서로 먼저 시도 (한글 UTF-16LE 및 인사랑 서식 100% 호환)
       if (isOle2) {
         try {
           const sheetsObj = parseBiff8XlsToSheets(buf);
@@ -1023,11 +1173,9 @@
           if (biffErr.message === 'ENCRYPTED_FILE') {
             throw new Error('ENCRYPTED_FILE');
           }
-          // NO_WORKBOOK_STREAM 등 암호화된 .xlsx가 OLE2 컨테이너로 감싸진 경우 아래에서 ENCRYPTED_FILE로 처리
         }
       }
 
-      // 2순위: SheetJS (XLSX)로 읽기 (.xlsx 및 일반 통합문서)
       if (typeof XLSX !== 'undefined') {
         try {
           const wb = XLSX.read(uint8, { type: 'array' });
@@ -1047,7 +1195,7 @@
       if (isOle2) {
         throw new Error('ENCRYPTED_FILE');
       }
-      throw new Error('엑셀 라이브러리를 불러오지 못했습니다.');
+      throw new Error('오프라인 모드에서는 .xls(인사랑 원본) 또는 내장 생성 .xlsx 파일을 지원합니다.');
     }
 
     // ============================================================
@@ -1079,6 +1227,10 @@
         errEl.textContent = '비밀번호를 입력해 주세요.';
         return;
       }
+      if (typeof XlsxPopulate === 'undefined') {
+        errEl.textContent = '외부 암호해제 모듈이 차단된 환경입니다. 엑셀에서 암호 해제 후 저장해 올려주세요.';
+        return;
+      }
       try {
         const workbook = await XlsxPopulate.fromDataAsync(pendingEncryptedBuffer, { password: pw });
         const purpose = pendingEncryptedPurpose;
@@ -1103,7 +1255,7 @@
       }
     }
 
-    function showStatusPill(elId, text, isError = false) {
+    function showStatusPill(elId, text, isError) {
       const el = document.getElementById(elId);
       if (!el) return;
       el.style.display = 'inline-block';
@@ -1119,7 +1271,7 @@
       showStatusPill('raw-file-status', `⏳ '${file.name}' 읽는 중...`, false);
 
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = function(e) {
         const buf = e.target.result;
         try {
           const sheetsObj = readAnyExcelBufferToSheets(buf);
@@ -1131,16 +1283,14 @@
             showStatusPill('raw-file-status', '🔒 암호화된 파일입니다. 비밀번호를 입력해 주세요.', false);
             openPwModal(buf, 'RAW', file.name);
           } else {
-            console.error(err);
             showStatusPill('raw-file-status', '❌ 오류: ' + err.message, true);
           }
         }
       };
-      reader.onerror = () => {
+      reader.onerror = function() {
         showStatusPill('raw-file-status', '❌ 파일을 읽을 수 없습니다.', true);
       };
       reader.readAsArrayBuffer(file);
-      document.getElementById('raw-overtime-input').value = '';
     }
 
     function parseRawOvertimeRows(rows) {
@@ -1272,8 +1422,10 @@
       const pText = metaPeriod.length === 6 ? `${metaPeriod.slice(0, 4)}년 ${Number(metaPeriod.slice(4))}월` : metaPeriod;
       document.getElementById('period-summary-tag').textContent = `📅 정산월: ${pText} · 근무일수: ${metaWorkDays}일`;
 
-      document.getElementById('review-section').style.display = 'block';
+      const revSec = document.getElementById('review-section');
+      revSec.style.display = 'block';
       renderReviewTable();
+      revSec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     // ============================================================
@@ -1327,7 +1479,7 @@
       showStatusPill('master-file-status', `⏳ '${file.name}' 읽는 중...`, false);
 
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = function(e) {
         const buf = e.target.result;
         try {
           const sheetsObj = readAnyExcelBufferToSheets(buf);
@@ -1337,13 +1489,11 @@
             showStatusPill('master-file-status', '🔒 암호화된 파일입니다. 비밀번호를 입력해 주세요.', false);
             openPwModal(buf, 'MASTER', file.name);
           } else {
-            console.error(err);
             showStatusPill('master-file-status', '❌ 오류: ' + err.message, true);
           }
         }
       };
       reader.readAsArrayBuffer(file);
-      document.getElementById('emp-master-input').value = '';
     }
 
     function parseMasterWorkbookSheets(sheetsObj, fileName) {
@@ -1472,6 +1622,146 @@
       );
     }
 
+    // ============================================================
+    // 순수 JS 내장 .xlsx 생성기 (외부 CDN 차단 시에도 .xlsx 다운로드 보장)
+    // ============================================================
+    function buildMinimalXlsxBlob(sheets) {
+      const enc = new TextEncoder();
+      const crcTable = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        crcTable[i] = c >>> 0;
+      }
+      const crc32 = (u8) => {
+        let c = 0xffffffff;
+        for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
+        return (c ^ 0xffffffff) >>> 0;
+      };
+      const xmlEsc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+      const files = [];
+      const ctOverrides = [
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+      ];
+      const wbSheets = [];
+      const wbRels = [];
+
+      sheets.forEach((sh, idx) => {
+        const n = idx + 1;
+        ctOverrides.push(`<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`);
+        wbSheets.push(`<sheet name="${xmlEsc(sh.name)}" sheetId="${n}" r:id="rId${n}"/>`);
+        wbRels.push(`<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${n}.xml"/>`);
+
+        let wsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
+        sh.rows.forEach((row, rIdx) => {
+          const rNum = rIdx + 1;
+          wsXml += `<row r="${rNum}">`;
+          row.forEach((val, cIdx) => {
+            const colLet = String.fromCharCode(65 + cIdx);
+            const ref = `${colLet}${rNum}`;
+            if (val && typeof val === 'object' && val.f) {
+              wsXml += `<c r="${ref}"><f>${xmlEsc(val.f)}</f></c>`;
+            } else if (typeof val === 'number' && !isNaN(val)) {
+              wsXml += `<c r="${ref}"><v>${val}</v></c>`;
+            } else if (val !== '' && val !== null && val !== undefined) {
+              wsXml += `<c r="${ref}" t="inlineStr"><is><t>${xmlEsc(val)}</t></is></c>`;
+            }
+          });
+          wsXml += '</row>';
+        });
+        wsXml += '</sheetData></worksheet>';
+        files.push({ name: `xl/worksheets/sheet${n}.xml`, data: enc.encode(wsXml) });
+      });
+
+      files.push({
+        name: '[Content_Types].xml',
+        data: enc.encode(
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+          '<Default Extension="xml" ContentType="application/xml"/>' +
+          ctOverrides.join('') + '</Types>'
+        )
+      });
+      files.push({
+        name: '_rels/.rels',
+        data: enc.encode(
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+          '</Relationships>'
+        )
+      });
+      files.push({
+        name: 'xl/workbook.xml',
+        data: enc.encode(
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+          `<sheets>${wbSheets.join('')}</sheets></workbook>`
+        )
+      });
+      files.push({
+        name: 'xl/_rels/workbook.xml.rels',
+        data: enc.encode(
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          wbRels.join('') + '</Relationships>'
+        )
+      });
+
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+
+      files.forEach(f => {
+        const nameBytes = enc.encode(f.name);
+        const crc = crc32(f.data);
+        const size = f.data.length;
+
+        const lh = new Uint8Array(30 + nameBytes.length);
+        const ldv = new DataView(lh.buffer);
+        ldv.setUint32(0, 0x04034b50, true);
+        ldv.setUint16(4, 20, true);
+        ldv.setUint16(8, 0, true);
+        ldv.setUint32(14, crc, true);
+        ldv.setUint32(18, size, true);
+        ldv.setUint32(22, size, true);
+        ldv.setUint16(26, nameBytes.length, true);
+        lh.set(nameBytes, 30);
+
+        localParts.push(lh, f.data);
+
+        const ch = new Uint8Array(46 + nameBytes.length);
+        const cdv = new DataView(ch.buffer);
+        cdv.setUint32(0, 0x02014b50, true);
+        cdv.setUint16(4, 20, true);
+        cdv.setUint16(6, 20, true);
+        cdv.setUint32(16, crc, true);
+        cdv.setUint32(20, size, true);
+        cdv.setUint32(24, size, true);
+        cdv.setUint16(28, nameBytes.length, true);
+        cdv.setUint32(42, offset, true);
+        ch.set(nameBytes, 46);
+        centralParts.push(ch);
+
+        offset += lh.length + size;
+      });
+
+      const cdSize = centralParts.reduce((s, p) => s + p.length, 0);
+      const eocd = new Uint8Array(22);
+      const edv = new DataView(eocd.buffer);
+      edv.setUint32(0, 0x06054b50, true);
+      edv.setUint16(8, files.length, true);
+      edv.setUint16(10, files.length, true);
+      edv.setUint32(12, cdSize, true);
+      edv.setUint32(16, offset, true);
+
+      return new Blob([...localParts, ...centralParts, eocd], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+    }
+
     function downloadEmpMasterExcel() {
       employeeRecords.forEach(emp => {
         saveEmployeeToMasterMap({
@@ -1486,7 +1776,6 @@
       });
 
       const uniqueList = getUniqueMasterEmployees();
-
       if (uniqueList.length === 0) {
         uniqueList.push(
           { name: '김해욱', id: 'B2309552', rank: '5급', empGroup: '전입', bank: '기업', account: '287-025593-02-011', included: true },
@@ -1512,14 +1801,17 @@
         ]);
       });
 
-      const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.aoa_to_sheet(aoa);
-      ws['!cols'] = [
-        { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 24 }, { wch: 10 }
-      ];
-      XLSX.utils.book_append_sheet(wb, ws, '직원계좌마스터');
-      const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      let blob;
+      if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        ws['!cols'] = [{ wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 24 }, { wch: 10 }];
+        XLSX.utils.book_append_sheet(wb, ws, '직원계좌마스터');
+        const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      } else {
+        blob = buildMinimalXlsxBlob([{ name: '직원계좌마스터', rows: aoa }]);
+      }
 
       const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
       downloadBlob(blob, `직원계좌_마스터_${todayStr}.xlsx`);
@@ -1691,8 +1983,8 @@
     // ============================================================
     function sortEmployeesByRank(list) {
       return [...list].sort((a, b) => {
-        const oa = RANK_SORT_ORDER[a.displayRank] ?? 99;
-        const ob = RANK_SORT_ORDER[b.displayRank] ?? 99;
+        const oa = RANK_SORT_ORDER[a.displayRank] !== undefined ? RANK_SORT_ORDER[a.displayRank] : 99;
+        const ob = RANK_SORT_ORDER[b.displayRank] !== undefined ? RANK_SORT_ORDER[b.displayRank] : 99;
         if (oa !== ob) return oa - ob;
         return a.origOrder - b.origOrder;
       });
@@ -1718,8 +2010,9 @@
       }
 
       setSelectedOutputGroup(selectedOutputGroup);
-      document.getElementById('output-section').style.display = 'block';
-      document.getElementById('output-section').scrollIntoView({ behavior: 'smooth' });
+      const outSec = document.getElementById('output-section');
+      outSec.style.display = 'block';
+      outSec.scrollIntoView({ behavior: 'smooth' });
     }
 
     function setSelectedOutputGroup(groupVal) {
@@ -1892,7 +2185,6 @@
         return;
       }
 
-      const wb = XLSX.utils.book_new();
       const y = metaPeriod.length === 6 ? metaPeriod.slice(0, 4) : new Date().getFullYear();
       const m = metaPeriod.length === 6 ? Number(metaPeriod.slice(4)) : (new Date().getMonth() + 1);
 
@@ -1904,10 +2196,8 @@
       finalSheet1List.forEach(e => {
         s1Aoa.push([e.name, e.empId, e.shortageDays > 0 ? e.shortageDays : '', 10, e.netActualHours, 0, '', 0, 0]);
       });
-      const ws1 = XLSX.utils.aoa_to_sheet(s1Aoa);
-      XLSX.utils.book_append_sheet(wb, ws1, 'Sheet1');
 
-      const buildPaySheet = (titleText, list) => {
+      const buildPayAoa = (titleText, list) => {
         const lastRow = Math.max(4, 3 + list.length);
         const aoa = [
           [titleText],
@@ -1942,27 +2232,37 @@
             e.note
           ]);
         });
-        const ws = XLSX.utils.aoa_to_sheet(aoa);
-        ws['!cols'] = [
+        return aoa;
+      };
+
+      const s2Aoa = buildPayAoa(`${y}년 ${m}월 시간외근무수당 지급내역(일반직, 일반임기제)`, finalSheet2List);
+      const s3Aoa = buildPayAoa(`${y}년 ${m}월 시간외근무수당 지급내역(시선제임기제,한시임기제,전문임기제)`, finalSheet3List);
+
+      let blob;
+      if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.utils.book_new();
+        const ws1 = XLSX.utils.aoa_to_sheet(s1Aoa);
+        const ws2 = XLSX.utils.aoa_to_sheet(s2Aoa);
+        const ws3 = XLSX.utils.aoa_to_sheet(s3Aoa);
+        const cols = [
           { wch: 6 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 9 }, { wch: 9 },
           { wch: 12 }, { wch: 12 }, { wch: 11 }, { wch: 13 }, { wch: 10 }, { wch: 22 }, { wch: 24 }
         ];
-        return ws;
-      };
+        ws2['!cols'] = cols;
+        ws3['!cols'] = cols;
+        XLSX.utils.book_append_sheet(wb, ws1, 'Sheet1');
+        XLSX.utils.book_append_sheet(wb, ws2, '지급내역(1.일반직,일반임기제)');
+        XLSX.utils.book_append_sheet(wb, ws3, '(2.임기제)');
+        const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      } else {
+        blob = buildMinimalXlsxBlob([
+          { name: 'Sheet1', rows: s1Aoa },
+          { name: '지급내역(1.일반직,일반임기제)', rows: s2Aoa },
+          { name: '(2.임기제)', rows: s3Aoa }
+        ]);
+      }
 
-      XLSX.utils.book_append_sheet(
-        wb,
-        buildPaySheet(`${y}년 ${m}월 시간외근무수당 지급내역(일반직, 일반임기제)`, finalSheet2List),
-        '지급내역(1.일반직,일반임기제)'
-      );
-      XLSX.utils.book_append_sheet(
-        wb,
-        buildPaySheet(`${y}년 ${m}월 시간외근무수당 지급내역(시선제임기제,한시임기제,전문임기제)`, finalSheet3List),
-        '(2.임기제)'
-      );
-
-      const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       const filePrefix = selectedOutputGroup === '전입' ? '1.부서별인사랑파일' : '2.부서별인사랑파일';
       downloadBlob(blob, `${filePrefix} (${y}년 ${m}월, ${selectedOutputGroup}).xlsx`);
     }
@@ -1983,7 +2283,7 @@
     }
 
     function escapeHtml(str) {
-      return String(str ?? '')
+      return String(str !== null && str !== undefined ? str : '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
