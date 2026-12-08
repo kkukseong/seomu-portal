@@ -11,7 +11,7 @@
   <style>
     .calc-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
       gap: 16px;
       margin-bottom: 18px;
     }
@@ -29,7 +29,6 @@
     }
 
     .form-field input[type="text"],
-    .form-field input[type="datetime-local"],
     .form-field select {
       width: 100%;
       padding: 9px 12px;
@@ -52,6 +51,81 @@
       outline: none;
       border-color: var(--primary);
       box-shadow: 0 0 0 2px rgba(30, 58, 138, 0.12);
+    }
+
+    /* 스마트 연·월·일·시·분 분할 입력기 */
+    .dt-segment-box {
+      display: flex;
+      align-items: center;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 4px 8px;
+      height: 40px;
+      gap: 2px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .dt-segment-box:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(30, 58, 138, 0.12);
+    }
+
+    .dt-seg {
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      padding: 2px 1px !important;
+      text-align: center;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+      border-radius: 4px !important;
+    }
+
+    .dt-seg:focus {
+      background: var(--primary-light) !important;
+      color: var(--primary);
+      outline: none;
+    }
+
+    .dt-seg.seg-year { width: 42px; }
+    .dt-seg.seg-2 { width: 24px; }
+
+    .dt-sep {
+      color: #94a3b8;
+      font-weight: 600;
+      font-size: 0.88rem;
+      user-select: none;
+    }
+
+    .dt-sep.space {
+      margin: 0 4px;
+    }
+
+    .dt-picker-btn {
+      margin-left: auto;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      font-size: 0.95rem;
+      padding: 2px 4px;
+      border-radius: 4px;
+      color: var(--text-sub);
+    }
+
+    .dt-picker-btn:hover {
+      background: #f1f5f9;
+    }
+
+    .hidden-native-dt {
+      position: absolute;
+      width: 0;
+      height: 0;
+      opacity: 0;
+      pointer-events: none;
     }
 
     .route-row {
@@ -243,14 +317,40 @@
 
       <!-- 일시 / 차량 / 숙박 / 편도요금 조건 -->
       <div class="calc-grid">
-        <div class="form-field">
-          <label for="start-dt">출발일시</label>
-          <input type="datetime-local" id="start-dt" onchange="recalculateAll()" />
+        <!-- 출발일시 (4자리 연도 -> 월 -> 일 -> 시 -> 분 자동 이동) -->
+        <div class="form-field" style="position: relative;">
+          <label for="start-yyyy">출발일시</label>
+          <div class="dt-segment-box" data-prefix="start">
+            <input type="text" id="start-yyyy" class="dt-seg seg-year" maxlength="4" inputmode="numeric" placeholder="YYYY" />
+            <span class="dt-sep">-</span>
+            <input type="text" id="start-mm" class="dt-seg seg-2" maxlength="2" inputmode="numeric" placeholder="MM" />
+            <span class="dt-sep">-</span>
+            <input type="text" id="start-dd" class="dt-seg seg-2" maxlength="2" inputmode="numeric" placeholder="DD" />
+            <span class="dt-sep space"></span>
+            <input type="text" id="start-hh" class="dt-seg seg-2" maxlength="2" inputmode="numeric" placeholder="HH" />
+            <span class="dt-sep">:</span>
+            <input type="text" id="start-mi" class="dt-seg seg-2" maxlength="2" inputmode="numeric" placeholder="MM" />
+            <button type="button" class="dt-picker-btn" title="달력에서 선택" onclick="openNativePicker('start')">📅</button>
+            <input type="datetime-local" id="start-native" class="hidden-native-dt" onchange="syncFromNative('start')" />
+          </div>
         </div>
 
-        <div class="form-field">
-          <label for="end-dt">도착(복귀)일시</label>
-          <input type="datetime-local" id="end-dt" onchange="recalculateAll()" />
+        <!-- 도착일시 (4자리 연도 -> 월 -> 일 -> 시 -> 분 자동 이동) -->
+        <div class="form-field" style="position: relative;">
+          <label for="end-yyyy">도착(복귀)일시</label>
+          <div class="dt-segment-box" data-prefix="end">
+            <input type="text" id="end-yyyy" class="dt-seg seg-year" maxlength="4" inputmode="numeric" placeholder="YYYY" />
+            <span class="dt-sep">-</span>
+            <input type="text" id="end-mm" class="dt-seg seg-2" maxlength="2" inputmode="numeric" placeholder="MM" />
+            <span class="dt-sep">-</span>
+            <input type="text" id="end-dd" class="dt-seg seg-2" maxlength="2" inputmode="numeric" placeholder="DD" />
+            <span class="dt-sep space"></span>
+            <input type="text" id="end-hh" class="dt-seg seg-2" maxlength="2" inputmode="numeric" placeholder="HH" />
+            <span class="dt-sep">:</span>
+            <input type="text" id="end-mi" class="dt-seg seg-2" maxlength="2" inputmode="numeric" placeholder="MM" />
+            <button type="button" class="dt-picker-btn" title="달력에서 선택" onclick="openNativePicker('end')">📅</button>
+            <input type="datetime-local" id="end-native" class="hidden-native-dt" onchange="syncFromNative('end')" />
+          </div>
         </div>
 
         <div class="form-field">
@@ -286,7 +386,7 @@
         • <strong>숙박비:</strong> 1박 이상 시 지역별 상한액(서울 10만 · 광역시 8만 · 그 외 7만), 직접입력, 0원 중 선택
       </div>
 
-      <!-- 비목별 산출 결과 (유동적 직접 수정 가능 텍스트박스) -->
+      <!-- 비목별 산출 결과 -->
       <div class="section-subtitle" style="margin-top: 22px;">
         <span>✏️ 비목별 산출 내역 (필요 시 금액 직접 수정 가능)</span>
         <button type="button" class="btn btn-outline btn-sm" onclick="copyCalcSummary(this)">📋 산출 내역 텍스트 복사</button>
@@ -338,7 +438,7 @@
         </div>
       </div>
 
-      <!-- 최종 합계 (수정 불가 결괏값) -->
+      <!-- 최종 합계 -->
       <div class="total-result-bar">
         <div class="total-meta" id="summary-meta-text">
           출발일시와 도착일시를 선택하면 출장일수 및 여비가 자동 계산됩니다.
@@ -353,6 +453,132 @@
   </main>
 
   <script>
+    // ==========================================
+    // 1. 스마트 일시 분할 입력기 (연도 4자리 -> 월 -> 일 -> 시 -> 분 자동 포커스)
+    // ==========================================
+    const DT_SEGMENTS = [
+      { key: 'yyyy', len: 4, min: 1900, max: 2100 },
+      { key: 'mm',   len: 2, min: 1,    max: 12, autoPadThreshold: 2 },
+      { key: 'dd',   len: 2, min: 1,    max: 31, autoPadThreshold: 4 },
+      { key: 'hh',   len: 2, min: 0,    max: 23, autoPadThreshold: 3 },
+      { key: 'mi',   len: 2, min: 0,    max: 59, autoPadThreshold: 6 }
+    ];
+
+    function setupSmartDateTimeInputs(prefix) {
+      DT_SEGMENTS.forEach((seg, idx) => {
+        const el = document.getElementById(`${prefix}-${seg.key}`);
+        if (!el) return;
+
+        el.addEventListener('focus', () => el.select());
+
+        el.addEventListener('input', () => {
+          let digits = el.value.replace(/[^0-9]/g, '');
+          if (digits.length > seg.len) digits = digits.slice(0, seg.len);
+          el.value = digits;
+
+          const nextSeg = DT_SEGMENTS[idx + 1];
+
+          // 1) 지정된 자릿수(연도 4자리, 월/일/시/분 2자리)를 다 채웠을 때 다음 칸으로 자동 이동
+          if (digits.length === seg.len) {
+            let num = Number(digits);
+            if (seg.key === 'mm' && (num < 1 || num > 12)) num = Math.min(12, Math.max(1, num));
+            if (seg.key === 'dd' && (num < 1 || num > 31)) num = Math.min(31, Math.max(1, num));
+            if (seg.key === 'hh' && num > 23) num = 23;
+            if (seg.key === 'mi' && num > 59) num = 59;
+            el.value = String(num).padStart(seg.len, '0');
+
+            if (nextSeg) {
+              const nextEl = document.getElementById(`${prefix}-${nextSeg.key}`);
+              if (nextEl) { nextEl.focus(); nextEl.select(); }
+            }
+          }
+          // 2) 월(2~9), 일(4~9), 시(3~9), 분(6~9)처럼 첫 자리만 쳐도 두 자리 숫자가 확정되는 경우 즉시 0 패딩 후 이동
+          else if (seg.autoPadThreshold && digits.length === 1 && Number(digits) >= seg.autoPadThreshold) {
+            el.value = '0' + digits;
+            if (nextSeg) {
+              const nextEl = document.getElementById(`${prefix}-${nextSeg.key}`);
+              if (nextEl) { nextEl.focus(); nextEl.select(); }
+            }
+          }
+
+          recalculateAll();
+        });
+
+        el.addEventListener('blur', () => {
+          if (el.value.length > 0 && el.value.length < seg.len) {
+            let num = Number(el.value);
+            if ((seg.key === 'mm' || seg.key === 'dd') && num === 0) num = 1;
+            el.value = String(num).padStart(seg.len, '0');
+            recalculateAll();
+          }
+        });
+
+        el.addEventListener('keydown', (e) => {
+          // Backspace로 빈 칸을 지울 때 이전 칸으로 이동
+          if (e.key === 'Backspace' && el.value.length === 0 && idx > 0) {
+            const prevEl = document.getElementById(`${prefix}-${DT_SEGMENTS[idx - 1].key}`);
+            if (prevEl) { prevEl.focus(); prevEl.select(); }
+          }
+          // 좌/우 방향키 이동 지원
+          if (e.key === 'ArrowRight' && el.selectionStart === el.value.length && idx < DT_SEGMENTS.length - 1) {
+            const nextEl = document.getElementById(`${prefix}-${DT_SEGMENTS[idx + 1].key}`);
+            if (nextEl) { e.preventDefault(); nextEl.focus(); nextEl.select(); }
+          }
+          if (e.key === 'ArrowLeft' && el.selectionStart === 0 && idx > 0) {
+            const prevEl = document.getElementById(`${prefix}-${DT_SEGMENTS[idx - 1].key}`);
+            if (prevEl) { e.preventDefault(); prevEl.focus(); prevEl.select(); }
+          }
+        });
+      });
+    }
+
+    function setSmartDateTimeValue(prefix, isoStr) {
+      if (!isoStr || !isoStr.includes('T')) return;
+      const [datePart, timePart] = isoStr.split('T');
+      const [yyyy, mm, dd] = datePart.split('-');
+      const [hh, mi] = timePart.split(':');
+      document.getElementById(`${prefix}-yyyy`).value = yyyy || '';
+      document.getElementById(`${prefix}-mm`).value = mm || '';
+      document.getElementById(`${prefix}-dd`).value = dd || '';
+      document.getElementById(`${prefix}-hh`).value = hh || '';
+      document.getElementById(`${prefix}-mi`).value = mi || '';
+    }
+
+    function getSmartDateTimeValue(prefix) {
+      const yyyy = document.getElementById(`${prefix}-yyyy`).value;
+      const mm = document.getElementById(`${prefix}-mm`).value;
+      const dd = document.getElementById(`${prefix}-dd`).value;
+      const hh = document.getElementById(`${prefix}-hh`).value;
+      const mi = document.getElementById(`${prefix}-mi`).value;
+
+      if (yyyy.length !== 4 || mm.length === 0 || dd.length === 0 || hh.length === 0 || mi.length === 0) {
+        return '';
+      }
+      return `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}T${hh.padStart(2, '0')}:${mi.padStart(2, '0')}`;
+    }
+
+    function openNativePicker(prefix) {
+      const nativeEl = document.getElementById(`${prefix}-native`);
+      const currentIso = getSmartDateTimeValue(prefix);
+      if (currentIso) nativeEl.value = currentIso;
+      if (nativeEl.showPicker) {
+        nativeEl.showPicker();
+      } else {
+        nativeEl.click();
+      }
+    }
+
+    function syncFromNative(prefix) {
+      const nativeEl = document.getElementById(`${prefix}-native`);
+      if (nativeEl.value) {
+        setSmartDateTimeValue(prefix, nativeEl.value);
+        recalculateAll();
+      }
+    }
+
+    // ==========================================
+    // 2. 여비 계산 로직
+    // ==========================================
     function parseCleanNumber(val) {
       return Number(String(val || '0').replace(/[^0-9]/g, '')) || 0;
     }
@@ -405,14 +631,13 @@
     }
 
     function recalculateAll() {
-      const startVal = document.getElementById('start-dt').value;
-      const endVal = document.getElementById('end-dt').value;
+      const startVal = getSmartDateTimeValue('start');
+      const endVal = getSmartDateTimeValue('end');
       const isOfficialCar = document.getElementById('official-car-chk').checked;
       const onewayFareInput = document.getElementById('oneway-fare');
       const onewayFare = parseCleanNumber(onewayFareInput.value);
       const lodgingMode = document.getElementById('lodging-mode').value;
 
-      // 운임 계산: 공무용 차량 이용 시 편도 요금칸 비활성화 & 운임 0원
       if (isOfficialCar) {
         onewayFareInput.disabled = true;
         onewayFareInput.placeholder = '공무용 차량 이용 (운임 미지급)';
@@ -436,6 +661,8 @@
       const startDate = new Date(startVal);
       const endDate = new Date(endVal);
 
+      if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) return;
+
       if (endDate < startDate) {
         document.getElementById('summary-meta-text').innerHTML =
           '<span style="color:#fca5a5;">⚠️ 도착일시가 출발일시보다 빠릅니다. 일시를 다시 확인해 주세요.</span>';
@@ -447,13 +674,11 @@
       const nights = Math.round((endDayZero - startDayZero) / (1000 * 60 * 60 * 24));
       const days = nights + 1;
 
-      // 1. 일비
       const dailyUnit = isOfficialCar ? 12500 : 25000;
       const dailyTotal = days * dailyUnit;
       setFeeBoxValue('fee-daily', dailyTotal);
       document.getElementById('hint-daily').textContent = `${days}일 × ${dailyUnit.toLocaleString()}원`;
 
-      // 2. 식비
       const lastDayMeal = getLastDayMealFee(endDate);
       const mealTotal = (nights * 25000) + lastDayMeal.fee;
       setFeeBoxValue('fee-meal', mealTotal);
@@ -461,7 +686,6 @@
         ? `${nights}일×25,000 + 막날 ${lastDayMeal.fee.toLocaleString()}`
         : lastDayMeal.label;
 
-      // 3. 숙박비
       let lodgingTotal = 0;
       if (nights === 0 || lodgingMode === 'none') {
         lodgingTotal = 0;
@@ -506,8 +730,8 @@
 
       const origin = document.getElementById('origin-input').value.trim() || '수원시의회';
       const dest = document.getElementById('dest-input').value.trim() || '출장지 미입력';
-      const startVal = document.getElementById('start-dt').value.replace('T', ' ');
-      const endVal = document.getElementById('end-dt').value.replace('T', ' ');
+      const startVal = getSmartDateTimeValue('start').replace('T', ' ');
+      const endVal = getSmartDateTimeValue('end').replace('T', ' ');
 
       if (startVal && endVal) {
         const periodInfo = (typeof nightsArg === 'number') ? ` (${nightsArg}박 ${daysArg}일)` : '';
@@ -521,8 +745,8 @@
     function copyCalcSummary(btnEl) {
       const origin = document.getElementById('origin-input').value.trim() || '수원시의회';
       const dest = document.getElementById('dest-input').value.trim() || '-';
-      const startVal = document.getElementById('start-dt').value.replace('T', ' ') || '-';
-      const endVal = document.getElementById('end-dt').value.replace('T', ' ') || '-';
+      const startVal = getSmartDateTimeValue('start').replace('T', ' ') || '-';
+      const endVal = getSmartDateTimeValue('end').replace('T', ' ') || '-';
       const daily = parseCleanNumber(document.getElementById('fee-daily').value);
       const meal = parseCleanNumber(document.getElementById('fee-meal').value);
       const lodging = parseCleanNumber(document.getElementById('fee-lodging').value);
@@ -549,8 +773,9 @@
     function resetCalculator() {
       document.getElementById('origin-input').value = '수원시의회';
       document.getElementById('dest-input').value = '';
-      document.getElementById('start-dt').value = '';
-      document.getElementById('end-dt').value = '';
+      ['start', 'end'].forEach(prefix => {
+        DT_SEGMENTS.forEach(s => { document.getElementById(`${prefix}-${s.key}`).value = ''; });
+      });
       document.getElementById('official-car-chk').checked = false;
       const onewayInput = document.getElementById('oneway-fare');
       onewayInput.disabled = false;
@@ -566,13 +791,16 @@
       updateTotalDisplay();
     }
 
-    (function initDefaultDateTime() {
+    (function initCalculator() {
+      setupSmartDateTimeInputs('start');
+      setupSmartDateTimeInputs('end');
+
       const now = new Date();
       const yyyy = now.getFullYear();
       const mm = String(now.getMonth() + 1).padStart(2, '0');
       const dd = String(now.getDate()).padStart(2, '0');
-      document.getElementById('start-dt').value = `${yyyy}-${mm}-${dd}T09:00`;
-      document.getElementById('end-dt').value = `${yyyy}-${mm}-${dd}T18:00`;
+      setSmartDateTimeValue('start', `${yyyy}-${mm}-${dd}T09:00`);
+      setSmartDateTimeValue('end', `${yyyy}-${mm}-${dd}T18:00`);
       recalculateAll();
     })();
   </script>
