@@ -7,6 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-populate@1.21.0/browser/xlsx-populate.min.js"></script>
   <script src="common.js"></script>
   <style>
     .top-action-row {
@@ -21,7 +22,7 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 14px;
-      margin-bottom: 16px;
+      margin-bottom: 8px;
     }
     .budget-box {
       background: #f8fafc;
@@ -39,14 +40,6 @@
       font-weight: 600;
       margin-bottom: 6px;
     }
-    .budget-box .b-val {
-      font-size: 1.38rem;
-      font-weight: 700;
-      color: #0f172a;
-    }
-    .budget-box.primary .b-val {
-      color: #1d4ed8;
-    }
     .budget-box input {
       width: 100%;
       padding: 6px 8px;
@@ -55,6 +48,28 @@
       font-size: 0.95rem;
       font-weight: 600;
       background: #fff;
+      box-sizing: border-box;
+    }
+    .master-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .master-status-pill {
+      display: none;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #166534;
+      background: #dcfce7;
+      padding: 4px 10px;
+      border-radius: 999px;
     }
     .guide-box {
       background: #f8fafc;
@@ -79,6 +94,7 @@
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
+      align-items: center;
     }
     .input-table input {
       width: 100%;
@@ -106,8 +122,8 @@
       margin-top: 18px;
     }
     .btn-calc-big {
-      padding: 12px 32px;
-      font-size: 1.02rem;
+      padding: 12px 28px;
+      font-size: 1rem;
       font-weight: 700;
       border-radius: 8px;
     }
@@ -138,10 +154,45 @@
       display: flex;
       justify-content: flex-end;
       align-items: center;
+      flex-wrap: wrap;
       gap: 12px;
       margin-top: 20px;
       padding-top: 16px;
       border-top: 1px solid #e2e8f0;
+    }
+    .draft-field {
+      margin-bottom: 14px;
+    }
+    .draft-field:last-child {
+      margin-bottom: 0;
+    }
+    .draft-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .draft-label-row label {
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: #1e293b;
+    }
+    .draft-input,
+    .draft-textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.93rem;
+      font-family: inherit;
+      line-height: 1.55;
+      background: #f8fafc;
+      color: #0f172a;
+      box-sizing: border-box;
+    }
+    .draft-textarea {
+      min-height: 175px;
+      resize: vertical;
     }
   </style>
 </head>
@@ -168,7 +219,7 @@
 
     <section class="page-title-box">
       <h2>🍽️ 매식비 지급 내역 제작 · 2단계 식당별 장부 비례 배분</h2>
-      <p>장부식당별 현재 잔액(선결제 잔액 `+`, 미결제 금액 `-`)을 입력하면 급량비 총액을 단가 단위로 비례 배분하여 최종 엑셀 파일을 생성합니다.</p>
+      <p>장부식당 마스터를 불러오거나 식당별 현재 장부금액을 입력하면 급량비 총액을 비례 배분하고 엑셀 및 지출품의 문구를 자동 생성합니다.</p>
     </section>
 
     <!-- 1. 총 급량비 및 문서 제목 설정 -->
@@ -190,23 +241,41 @@
         </div>
         <div class="budget-box">
           <div class="b-label">시트1 상단 문서 제목</div>
-          <input type="text" id="doc-title-input" value="2026년 11월 의사담당관 매식비 지급 상세">
+          <input type="text" id="doc-title-input" value="2026년 11월 의사담당관 매식비 지급 상세" oninput="updateDraftText()">
           <div style="font-size:0.8rem; color:#64748b; margin-top:5px;">엑셀 시트1(매식비지급내역) B1 셀에 기재됩니다.</div>
         </div>
       </div>
     </section>
 
-    <!-- 2. 식당 및 현재 장부금액 입력 -->
+    <!-- 2. 장부식당 마스터 및 현재 장부금액 입력 -->
     <section class="card">
       <div class="card-header">
         <h3>2. 장부식당 목록 및 현재 장부금액 입력</h3>
+      </div>
+
+      <!-- 장부식당 마스터 파일 바 -->
+      <div class="master-toolbar">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <strong style="font-size:0.9rem; color:#0f172a;">📒 장부식당 마스터 파일:</strong>
+          <span id="rest-master-status" class="master-status-pill"></span>
+          <span style="font-size:0.83rem; color:#64748b;">상호·계좌·전화번호를 마스터 엑셀로 관리해 매월 재사용할 수 있습니다.</span>
+        </div>
+        <div class="btn-group-sm">
+          <input type="file" id="rest-master-input" accept=".xlsx,.xls" hidden onchange="handleRestaurantMasterFile(this.files[0])">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('rest-master-input').click()">
+            📂 장부식당 마스터 업로드
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="downloadRestaurantMaster()">
+            📄 장부식당 마스터 받기
+          </button>
+        </div>
       </div>
 
       <div class="guide-box">
         💡 <strong>장부금액 입력 기준:</strong><br>
         • <strong>선결제 금액이 남아 있는 경우:</strong> 양수로 입력 (예: <code>30000</code>)<br>
         • <strong>결제해야 할 미결제(외상) 금액이 있는 경우:</strong> 마이너스(<code>-</code>)로 입력 (예: <code>-27000</code>)<br>
-        • 계좌번호·전화번호·비고는 함께 적어두면 엑셀 시트1 양식에 그대로 채워지며, 비워두어도 배분 계산에는 영향이 없습니다.
+        • 신규 식당을 아래 표에 추가한 뒤 <strong>[📄 장부식당 마스터 받기]</strong>를 누르면 기존 마스터 목록에 새 식당까지 합쳐져 저장됩니다.
       </div>
 
       <div class="row-ctrl-bar">
@@ -258,7 +327,7 @@
           <span>미배분 잔액: <strong id="res-unallocated-amount">0원</strong></span>
         </div>
         <div style="font-size:0.84rem; color:#475569;">
-          ※ 필요시 아래 표의 <strong>배분 인원(명)</strong> 칸에서 숫자를 직접 미세 조정할 수 있습니다.
+          ※ 필요시 아래 표의 <strong>급식인원(명)</strong> 칸에서 숫자를 직접 미세 조정할 수 있습니다.
         </div>
       </div>
 
@@ -299,14 +368,55 @@
         </button>
       </div>
     </section>
+
+    <!-- 4. 지출품의 문구 자동 생성 -->
+    <section id="draft-section" class="card" style="display:none;">
+      <div class="card-header">
+        <h3>4. 매식비 지출품의 문구 자동 생성</h3>
+      </div>
+
+      <div class="draft-field">
+        <div class="draft-label-row">
+          <label for="draft-title">품의 제목</label>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="copyElementText('draft-title', this)">📋 제목 복사</button>
+        </div>
+        <input type="text" id="draft-title" class="draft-input">
+      </div>
+
+      <div class="draft-field">
+        <div class="draft-label-row">
+          <label for="draft-body">품의 내용</label>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="copyElementText('draft-body', this)">📋 내용 복사</button>
+        </div>
+        <textarea id="draft-body" class="draft-textarea"></textarea>
+      </div>
+    </section>
   </main>
+
+  <!-- 암호화 마스터 엑셀 비밀번호 모달 -->
+  <div id="pw-modal" class="modal-overlay" style="display:none;">
+    <div class="modal-box">
+      <h3>🔒 암호화된 장부식당 마스터 파일</h3>
+      <p style="font-size:0.9rem; color:#475569; margin-bottom:12px;">
+        엑셀 파일에 설정된 비밀번호를 입력하면 메모리에서만 복호화하여 불러옵니다.
+      </p>
+      <input type="password" id="excel-password-input" placeholder="비밀번호 입력" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box;" onkeydown="if(event.key==='Enter') submitRestMasterPassword()">
+      <div id="pw-modal-error" style="color:#dc2626; font-size:0.84rem; min-height:20px; margin-top:6px;"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeRestPwModal()">취소</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitRestMasterPassword()">확인</button>
+      </div>
+    </div>
+  </div>
 
   <script>
     let stateFromStep1 = null;
     let restaurantRows = [
       { name: '', balance: '', account: '', phone: '', note: '' }
     ];
+    let uploadedRestaurantMaster = []; // 업로드된 장부식당 마스터 메모리 목록
     let calculatedResults = [];
+    let pendingRestMasterBuffer = null;
 
     document.addEventListener('DOMContentLoaded', () => {
       loadStateFromStep1();
@@ -337,6 +447,10 @@
         if (Array.isArray(stateFromStep1.restaurants) && stateFromStep1.restaurants.length > 0) {
           restaurantRows = stateFromStep1.restaurants;
         }
+        if (Array.isArray(stateFromStep1.uploadedRestaurantMaster) && stateFromStep1.uploadedRestaurantMaster.length > 0) {
+          uploadedRestaurantMaster = stateFromStep1.uploadedRestaurantMaster;
+          updateRestMasterBadge(`✅ 마스터 ${uploadedRestaurantMaster.length}개소 로드됨`);
+        }
       } else {
         badge.textContent = '⚠️ 1단계 초과근무 파일 없이 단독 입력 모드 (시트2는 빈 양식으로 생성됩니다)';
       }
@@ -346,11 +460,255 @@
       syncInputsToState();
       if (stateFromStep1) {
         stateFromStep1.restaurants = restaurantRows;
+        stateFromStep1.uploadedRestaurantMaster = uploadedRestaurantMaster;
         window.name = 'MEAL_PORTAL_STATE:' + JSON.stringify(stateFromStep1);
       }
       window.location.href = 'meal-expense.html';
     }
 
+    function updateRestMasterBadge(text) {
+      const el = document.getElementById('rest-master-status');
+      if (!el) return;
+      el.style.display = 'inline-block';
+      el.textContent = text;
+    }
+
+    // ============================================================
+    // 장부식당 마스터 업로드 / 병합 다운로드
+    // ============================================================
+    function handleRestaurantMasterFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const arrayBuffer = e.target.result;
+        const uint8 = new Uint8Array(arrayBuffer);
+
+        if (typeof isOleEncryptedFile === 'function' && isOleEncryptedFile(uint8)) {
+          openRestPwModal(arrayBuffer);
+          return;
+        }
+
+        try {
+          const wb = XLSX.read(uint8, { type: 'array' });
+          const targetSheetName = wb.SheetNames.find(n => n.includes('식당') || n.includes('마스터') || n.includes('매식')) || wb.SheetNames[0];
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[targetSheetName], { header: 1, defval: '' });
+          parseRestaurantMasterRows(rows);
+        } catch (err) {
+          console.error(err);
+          alert('장부식당 마스터 파일을 읽는 중 오류가 발생했습니다: ' + err.message);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      document.getElementById('rest-master-input').value = '';
+    }
+
+    function openRestPwModal(arrayBuffer) {
+      pendingRestMasterBuffer = arrayBuffer;
+      const modal = document.getElementById('pw-modal');
+      const input = document.getElementById('excel-password-input');
+      const errEl = document.getElementById('pw-modal-error');
+      errEl.textContent = '';
+      input.value = '';
+      modal.style.display = 'flex';
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closeRestPwModal() {
+      pendingRestMasterBuffer = null;
+      document.getElementById('pw-modal').style.display = 'none';
+    }
+
+    async function submitRestMasterPassword() {
+      const input = document.getElementById('excel-password-input');
+      const errEl = document.getElementById('pw-modal-error');
+      const pw = input.value;
+      if (!pw) {
+        errEl.textContent = '비밀번호를 입력해 주세요.';
+        return;
+      }
+      if (!pendingRestMasterBuffer) {
+        closeRestPwModal();
+        return;
+      }
+      try {
+        const workbook = await XlsxPopulate.fromDataAsync(pendingRestMasterBuffer, { password: pw });
+        const sheet = workbook.sheet(0);
+        const used = sheet.usedRange();
+        const rows = used ? used.value() : [];
+        closeRestPwModal();
+        parseRestaurantMasterRows(rows);
+      } catch (err) {
+        console.error(err);
+        errEl.textContent = '비밀번호가 일치하지 않거나 파일을 열 수 없습니다.';
+        input.select();
+      }
+    }
+
+    function parseRestaurantMasterRows(rows) {
+      if (!Array.isArray(rows) || rows.length === 0) {
+        alert('마스터 파일에 읽을 수 있는 데이터가 없습니다.');
+        return;
+      }
+
+      const NAME_COLS = ['식당명', '상호', '상호명', '업소명', '가맹점명'];
+      const ACCT_COLS = ['계좌번호', '계좌', '입금계좌'];
+      const PHONE_COLS = ['전화번호', '연락처', '전화'];
+      const NOTE_COLS = ['비고', '메모'];
+
+      let headerIdx = rows.findIndex(r =>
+        Array.isArray(r) && r.some(c => NAME_COLS.includes(String(c || '').trim()))
+      );
+      if (headerIdx === -1) headerIdx = 0;
+
+      const headers = rows[headerIdx].map(h => String(h || '').trim());
+      const idxName = headers.findIndex(h => NAME_COLS.includes(h));
+      const idxAcct = headers.findIndex(h => ACCT_COLS.includes(h));
+      const idxPhone = headers.findIndex(h => PHONE_COLS.includes(h));
+      const idxNote = headers.findIndex(h => NOTE_COLS.includes(h));
+
+      if (idxName === -1) {
+        alert('장부식당 마스터 양식에서 [식당명] 열을 찾지 못했습니다.');
+        return;
+      }
+
+      const parsed = [];
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (!Array.isArray(r)) continue;
+        const name = String(r[idxName] || '').trim();
+        if (!name || name === '계' || name === '합계') continue;
+
+        parsed.push({
+          name,
+          account: idxAcct !== -1 ? String(r[idxAcct] || '').trim() : '',
+          phone: idxPhone !== -1 ? String(r[idxPhone] || '').trim() : '',
+          note: idxNote !== -1 ? String(r[idxNote] || '').trim() : ''
+        });
+      }
+
+      if (parsed.length === 0) {
+        alert('마스터 파일에 등록된 식당 데이터가 없습니다.');
+        return;
+      }
+
+      uploadedRestaurantMaster = parsed;
+      updateRestMasterBadge(`✅ 마스터 ${parsed.length}개소 로드됨`);
+
+      // 현재 입력된 행이 비어 있으면 마스터 목록으로 즉시 채우고, 기존 입력이 있으면 중복 없이 병합
+      syncInputsToState();
+      const nonEmptyExisting = restaurantRows.filter(r =>
+        String(r.name || '').trim() !== '' ||
+        String(r.balance || '').trim() !== '' ||
+        String(r.account || '').trim() !== ''
+      );
+
+      if (nonEmptyExisting.length === 0) {
+        restaurantRows = parsed.map(m => ({
+          name: m.name,
+          balance: '',
+          account: m.account,
+          phone: m.phone,
+          note: m.note
+        }));
+      } else {
+        const merged = nonEmptyExisting.map(r => ({ ...r }));
+        parsed.forEach(m => {
+          const found = merged.find(x => x.name.trim() === m.name.trim());
+          if (found) {
+            if (!found.account && m.account) found.account = m.account;
+            if (!found.phone && m.phone) found.phone = m.phone;
+            if (!found.note && m.note) found.note = m.note;
+          } else {
+            merged.push({
+              name: m.name,
+              balance: '',
+              account: m.account,
+              phone: m.phone,
+              note: m.note
+            });
+          }
+        });
+        restaurantRows = merged;
+      }
+
+      renderRestaurantInputRows();
+    }
+
+    function downloadRestaurantMaster() {
+      syncInputsToState();
+
+      // 기존 업로드된 마스터 목록을 기준으로 화면에서 추가·수정된 식당을 병합
+      const mergedList = uploadedRestaurantMaster.map(m => ({
+        name: m.name,
+        account: m.account || '',
+        phone: m.phone || '',
+        note: m.note || ''
+      }));
+
+      let addedCount = 0;
+      restaurantRows.forEach(row => {
+        const rName = String(row.name || '').trim();
+        if (!rName) return;
+        const rAcct = String(row.account || '').trim();
+        const rPhone = String(row.phone || '').trim();
+        const rNote = String(row.note || '').trim();
+
+        const existing = mergedList.find(m => m.name.trim() === rName);
+        if (existing) {
+          if (rAcct) existing.account = rAcct;
+          if (rPhone) existing.phone = rPhone;
+          if (rNote) existing.note = rNote;
+        } else {
+          mergedList.push({
+            name: rName,
+            account: rAcct,
+            phone: rPhone,
+            note: rNote
+          });
+          addedCount++;
+        }
+      });
+
+      // 아무 데이터도 없는 초기 상태라면 예시 양식 제공
+      if (mergedList.length === 0) {
+        mergedList.push(
+          { name: '고향우렁이마을', account: '기업 168-013242-02-012 정해심', phone: '031-223-4700', note: '' },
+          { name: '푸딩김밥', account: '수협 2060-0053-7061 김성우', phone: '031-226-8295', note: '' }
+        );
+      } else {
+        uploadedRestaurantMaster = mergedList.map(item => ({ ...item }));
+        updateRestMasterBadge(
+          addedCount > 0
+            ? `✅ 마스터 ${uploadedRestaurantMaster.length}개소 통합됨 (신규 +${addedCount}개소)`
+            : `✅ 마스터 ${uploadedRestaurantMaster.length}개소 통합됨`
+        );
+      }
+
+      const aoa = [['식당명', '계좌번호', '전화번호', '비고']];
+      mergedList.forEach(item => {
+        aoa.push([item.name, item.account, item.phone, item.note]);
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [
+        { wch: 22 },
+        { wch: 36 },
+        { wch: 18 },
+        { wch: 20 }
+      ];
+
+      XLSX.utils.book_append_sheet(wb, ws, '장부식당마스터');
+      const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
+      const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      triggerBlobDownload(blob, `장부식당_마스터_${todayStr}.xlsx`);
+    }
+
+    // ============================================================
+    // 기본 정보 & 식당 입력 행 관리
+    // ============================================================
     function onBudgetOrUnitChange() {
       const totalBudget = Number(document.getElementById('total-budget-input').value) || 0;
       const unitPrice = Math.max(1, Number(document.getElementById('unit-price-input').value) || 9000);
@@ -438,7 +796,9 @@
       renderRestaurantInputRows();
     }
 
-    // 최대잔여법(Hamilton Method)으로 정수 식수 배분
+    // ============================================================
+    // 비례 배분 계산 및 지출품의 문구 자동 생성
+    // ============================================================
     function distributeUnitsByWeights(totalUnits, weights) {
       const n = weights.length;
       if (n === 0 || totalUnits <= 0) return new Array(n).fill(0);
@@ -502,25 +862,20 @@
         return;
       }
 
-      // 1단계: 미결제 금액(balance < 0)이 있는 식당을 9,000원 단위 올림으로 우선 충당
+      // 1단계: 미결제 금액(balance < 0) 우선 충당
       const phase1NeedUnits = validRows.map(r => (r.balance < 0 ? Math.ceil(Math.abs(r.balance) / unitPrice) : 0));
       const sumPhase1Need = phase1NeedUnits.reduce((a, b) => a + b, 0);
 
       let allocatedUnits = new Array(validRows.length).fill(0);
 
       if (sumPhase1Need >= totalUnits) {
-        // 급량비 총액보다 미결제 총액이 더 큰 경우: 미결제 금액 크기에 비례하여 전액 충당 배분
         const debtWeights = validRows.map(r => (r.balance < 0 ? Math.abs(r.balance) : 0));
         allocatedUnits = distributeUnitsByWeights(totalUnits, debtWeights);
       } else {
-        // 미결제 식당의 외상 금액을 모두 채운 뒤, 잔여 식수를 이용 비중(장부 부족·잉여 정도)에 비례 배분
         const remUnits = totalUnits - sumPhase1Need;
         const maxBalance = Math.max(...validRows.map(r => r.balance));
-
-        // 많이 이용한 식당(장부금액이 음수이거나 낮을수록) 가중치가 커지도록 설정
         const phase2Weights = validRows.map(r => (maxBalance - r.balance) + unitPrice);
         const phase2Units = distributeUnitsByWeights(remUnits, phase2Weights);
-
         allocatedUnits = validRows.map((_, i) => phase1NeedUnits[i] + phase2Units[i]);
       }
 
@@ -531,6 +886,7 @@
       }));
 
       document.getElementById('dist-result-section').style.display = 'block';
+      document.getElementById('draft-section').style.display = 'block';
       renderDistributionResultTable();
       document.getElementById('dist-result-section').scrollIntoView({ behavior: 'smooth' });
     }
@@ -592,9 +948,69 @@
       document.getElementById('foot-unit-price').textContent = `${unitPrice.toLocaleString()}원`;
       document.getElementById('foot-total-amount').textContent = `${sumAmount.toLocaleString()}원`;
       document.getElementById('foot-final-balance').textContent = `${sumFinalBal >= 0 ? '+' : ''}${sumFinalBal.toLocaleString()}원`;
+
+      updateDraftText();
     }
 
-    // 첨부된 '매식비 지급 내역(2026년 11월).xlsx'의 시트1('매식비지급내역') + 시트2('초과근무목록') 동일 서식 다운로드
+    function updateDraftText() {
+      if (calculatedResults.length === 0) return;
+
+      const unitPrice = Math.max(1, Number(document.getElementById('unit-price-input').value) || 9000);
+      const sumPeople = calculatedResults.reduce((acc, r) => acc + r.people, 0);
+      const sumAmount = sumPeople * unitPrice;
+
+      // 연도·월 및 부서명 파악 (1단계 초과근무 데이터 우선, 없으면 문서 제목 입력값에서 추출)
+      let year = new Date().getFullYear();
+      let month = new Date().getMonth() + 1;
+      let deptName = (stateFromStep1 && stateFromStep1.deptName) ? stateFromStep1.deptName : '의사담당관';
+
+      if (stateFromStep1 && Array.isArray(stateFromStep1.selectedRows) && stateFromStep1.selectedRows.length > 0) {
+        const m = String(stateFromStep1.selectedRows[0].workDate || '').match(/^(\d{4})-(\d{2})/);
+        if (m) {
+          year = Number(m[1]);
+          month = Number(m[2]);
+        }
+      } else {
+        const docTitle = document.getElementById('doc-title-input').value.trim();
+        const ym = docTitle.match(/(\d{4})년\s*(\d{1,2})월/);
+        if (ym) {
+          year = Number(ym[1]);
+          month = Number(ym[2]);
+        }
+      }
+
+      const lastDay = typeof getLastDayOfMonth === 'function'
+        ? getLastDayOfMonth(year, month)
+        : new Date(year, month, 0).getDate();
+
+      const koreanAmount = typeof numberToKoreanStrict === 'function'
+        ? numberToKoreanStrict(sumAmount)
+        : String(sumAmount);
+
+      // 실제 배분(급식인원 > 0)된 식당 기준으로 장소 표기
+      const activePlaces = calculatedResults.filter(r => r.people > 0);
+      const placeList = activePlaces.length > 0 ? activePlaces : calculatedResults;
+      const placeText = placeList.length === 1
+        ? placeList[0].name
+        : `${placeList[0].name} 등 ${placeList.length}개소`;
+
+      const titleStr = `${deptName} 매식비 지급 건의(${year}년 ${month}월)`;
+      const bodyStr = [
+        `당면업무 추진에 따른 ${deptName} 직원의 ${year}년 ${month}월 매식비를 아래와 같이 지출하고자 합니다.`,
+        ``,
+        `1. 지출금액: 금${sumAmount.toLocaleString()}원(금${koreanAmount}원)`,
+        `2. 기간: ${year}. ${month}. 1. ~ ${year}. ${month}. ${lastDay}.`,
+        `3. 장소: ${placeText}`,
+        `4. 제공대상: ${deptName} 소속 전 직원`
+      ].join('\n');
+
+      document.getElementById('draft-title').value = titleStr;
+      document.getElementById('draft-body').value = bodyStr;
+    }
+
+    // ============================================================
+    // 시트1(매식비지급내역) + 시트2(초과근무목록) 통합 엑셀 다운로드
+    // ============================================================
     function downloadFinalMealWorkbook() {
       if (calculatedResults.length === 0) {
         alert('먼저 [식당별 급량비 배분 계산하기] 버튼을 눌러 결과를 산출해 주세요.');
@@ -602,19 +1018,14 @@
       }
 
       const wb = XLSX.utils.book_new();
-
-      // ============================================================
-      // 1. 시트1: 매식비지급내역 (첨부 양식 B1:I9 구조 및 테두리/수식/서식 재현)
-      // ============================================================
       const docTitle = document.getElementById('doc-title-input').value.trim() || '매식비 지급 상세';
       const unitPrice = Math.max(1, Number(document.getElementById('unit-price-input').value) || 9000);
       const numFmtComma = '_-* #,##0_-;\\-* #,##0_-;_-* "-"_-;_-@_-';
 
       const ws1 = {};
       const rowCount = calculatedResults.length;
-      const totalRowIdx = 3 + rowCount; // 1-based Excel row index for '계'
+      const totalRowIdx = 3 + rowCount;
 
-      // Title (B1:I1 merged)
       ws1['B1'] = {
         v: docTitle,
         t: 's',
@@ -624,7 +1035,6 @@
         }
       };
 
-      // Headers (Row 2: B2:I2)
       const s1Headers = [
         { col: 'B', text: '연번' },
         { col: 'C', text: '식당명' },
@@ -655,7 +1065,6 @@
         };
       });
 
-      // Restaurant Rows (Row 3 ~ 3 + rowCount - 1)
       calculatedResults.forEach((item, idx) => {
         const r = 3 + idx;
         const spendVal = item.people * unitPrice;
@@ -748,7 +1157,6 @@
         };
       });
 
-      // Summary Row ('계' at totalRowIdx, B{r}:E{r} merged)
       const lastDataRow = totalRowIdx - 1;
       const sumPeopleVal = calculatedResults.reduce((acc, r) => acc + r.people, 0);
       const sumSpendVal = sumPeopleVal * unitPrice;
@@ -765,7 +1173,7 @@
               top: { style: 'thin', color: { rgb: '000000' } },
               bottom: { style: 'medium', color: { rgb: '000000' } },
               left: { style: i === 0 ? 'medium' : 'thin', color: { rgb: '000000' } },
-              right: { style: i === 3 ? 'thin' : 'thin', color: { rgb: '000000' } }
+              right: { style: 'thin', color: { rgb: '000000' } }
             }
           }
         };
@@ -845,19 +1253,19 @@
 
       ws1['!ref'] = `A1:I${totalRowIdx}`;
       ws1['!merges'] = [
-        { s: { r: 0, c: 1 }, e: { r: 0, c: 8 } }, // B1:I1
-        { s: { r: totalRowIdx - 1, c: 1 }, e: { r: totalRowIdx - 1, c: 4 } } // B{total}:E{total}
+        { s: { r: 0, c: 1 }, e: { r: 0, c: 8 } },
+        { s: { r: totalRowIdx - 1, c: 1 }, e: { r: totalRowIdx - 1, c: 4 } }
       ];
       ws1['!cols'] = [
-        { wch: 4 },  // A
-        { wch: 7 },  // B: 연번
-        { wch: 20 }, // C: 식당명
-        { wch: 42 }, // D: 계좌번호
-        { wch: 18 }, // E: 전화번호
-        { wch: 12 }, // F: 급식인원
-        { wch: 12 }, // G: 단가
-        { wch: 16 }, // H: 지출액(원)
-        { wch: 16 }  // I: 비고
+        { wch: 4 },
+        { wch: 7 },
+        { wch: 20 },
+        { wch: 42 },
+        { wch: 18 },
+        { wch: 12 },
+        { wch: 12 },
+        { wch: 16 },
+        { wch: 16 }
       ];
       ws1['!rows'] = [
         { hpt: 32 },
@@ -866,9 +1274,6 @@
 
       XLSX.utils.book_append_sheet(wb, ws1, '매식비지급내역');
 
-      // ============================================================
-      // 2. 시트2: 초과근무목록 (1단계 선정 내역 그대로 첨부)
-      // ============================================================
       const selectedRows = (stateFromStep1 && Array.isArray(stateFromStep1.selectedRows))
         ? stateFromStep1.selectedRows
         : [];
