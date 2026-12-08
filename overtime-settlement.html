@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>초과근무수당 정산 - 서무업무 지원 포털</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-populate@1.21.0/browser/xlsx-populate.min.js"></script>
+  <script src="common.js"></script>
+  <style>
+    .upload-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 16px;
+    }
+    .upload-box {
+      background: #f8fafc;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 18px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .upload-box.loaded {
+      border-style: solid;
+      border-color: #93c5fd;
+      background: #eff6ff;
+    }
+    .upload-box h4 {
+      margin: 0 0 6px 0;
+      font-size: 1rem;
+      color: #0f172a;
+    }
+    .upload-box p {
+      margin: 0 0 12px 0;
+      font-size: 0.85rem;
+      color: #475569;
+      line-height: 1.5;
+    }
+    .status-pill {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+    }
+    .rate-panel {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .rate-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .rate-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.83rem;
+    }
+    .rate-item span {
+      font-weight: 600;
+      color: #334155;
+      white-space: nowrap;
+    }
+    .rate-item input {
+      width: 76px;
+      padding: 3px 5px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      text-align: right;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+    .filter-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      background: #f1f5f9;
+      border-radius: 8px;
+    }
+    .filter-toolbar input[type="text"],
+    .filter-toolbar select {
+      padding: 6px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      background: #fff;
+    }
+    .edit-table input[type="text"],
+    .edit-table input[type="number"],
+    .edit-table select {
+      width: 100%;
+      padding: 5px 7px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      font-size: 0.86rem;
+      box-sizing: border-box;
+    }
+    .edit-table input.leave-input {
+      background: #fefce8;
+      border-color: #facc15;
+      font-weight: 700;
+      text-align: right;
+      color: #854d0e;
+    }
+    .edit-table input.num-cell {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .row-excluded {
+      opacity: 0.48;
+      background: #f8fafc;
+    }
+    .badge-sheet2 {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: #dbeafe;
+      color: #1e40af;
+    }
+    .badge-sheet3 {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .sheet-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+    }
+    .sheet-tab-btn {
+      padding: 9px 16px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .sheet-tab-btn.active {
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+      color: #fff;
+    }
+    .copy-action-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .copy-btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .col-highlight {
+      background: #f0fdf4 !important;
+      font-weight: 600;
+    }
+    .col-muted {
+      color: #64748b;
+      background: #f8fafc;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav-container">
+      <a href="index.html" class="brand">🏛️ 서무업무 지원 포털</a>
+      <nav class="nav-tabs">
+        <a href="index.html" class="nav-btn">홈</a>
+        <a href="local-travel.html" class="nav-btn">출장여비</a>
+        <a href="meal-expense.html" class="nav-btn">급량비</a>
+        <a href="overtime-settlement.html" class="nav-btn active">초과근무정산</a>
+      </nav>
+      <span class="security-tag">🔒 브라우저 저장 없음 · 100% 로컬 메모리 처리</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="page-title-box">
+      <h2>⏱️ 초과근무수당 정산 내역 변환 (인사랑 업로드용)</h2>
+      <p>인사랑 <strong>초과근무정산내역</strong>과 <strong>직원 계좌 마스터</strong>를 결합해 기존 부서별인사랑파일 서식에 바로 붙여넣기(Ctrl+V)할 수 있도록 시트별로 변환합니다.</p>
+    </section>
+
+    <!-- 1. 파일 업로드 영역 -->
+    <section class="card">
+      <div class="card-header">
+        <h3>1. 초과근무정산내역 및 직원 계좌 마스터 불러오기</h3>
+      </div>
+
+      <div class="upload-grid">
+        <!-- 좌측: 초과근무정산내역 업로드 -->
+        <div id="raw-upload-box" class="upload-box">
+          <h4>📂 ① 초과근무정산내역 파일 (.xls / .xlsx)</h4>
+          <p>인사랑에서 내려받은 당월 <code>초과근무정산내역</code> 엑셀 파일을 선택하세요. (암호 설정 파일도 자동 지원)</p>
+          <input type="file" id="raw-overtime-input" accept=".xls,.xlsx" hidden onchange="handleRawOvertimeFile(this.files[0])">
+          <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('raw-overtime-input').click()">
+            초과근무정산내역 선택
+          </button>
+          <div id="raw-file-status" style="display:none;" class="status-pill"></div>
+        </div>
+
+        <!-- 우측: 직원 계좌 마스터 관리 -->
+        <div id="master-upload-box" class="upload-box">
+          <h4>📒 ② 직원 계좌 마스터 파일 (성명·고유식별번호·은행·계좌번호)</h4>
+          <p>저장해 둔 마스터 파일을 올리면 은행·계좌번호와 정산 대상 여부가 자동 매칭됩니다. (기존 <code>부서별인사랑파일</code>을 올려도 자동 추출 가능)</p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <input type="file" id="emp-master-input" accept=".xls,.xlsx" hidden onchange="handleEmpMasterFile(this.files[0])">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('emp-master-input').click()">
+              📂 마스터 / 기존파일 불러오기
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="downloadEmpMasterExcel()">
+              📄 직원 계좌 마스터 받기
+            </button>
+          </div>
+          <div id="master-file-status" style="display:none;" class="status-pill"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 정산 대상 검토 및 초과근무연가전환 입력 -->
+    <section id="review-section" class="card" style="display:none;">
+      <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h3>2. 정산 대상 검토 · 초과근무연가전환 및 계좌 입력</h3>
+        <span id="period-summary-tag" style="font-size:0.88rem; font-weight:700; color:#1e40af;"></span>
+      </div>
+
+      <!-- 직급별 단가 설정 -->
+      <details class="rate-panel">
+        <summary style="cursor:pointer; font-weight:700; font-size:0.9rem; color:#1e293b;">
+          ⚙️ 직급별 시간외수당 단가 설정 확인·수정 (봉급표 개정 시 여기서 수정)
+        </summary>
+        <div class="rate-grid" id="unit-rate-grid"></div>
+      </details>
+
+      <!-- 필터 및 행 추가 툴바 -->
+      <div class="filter-toolbar">
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+          <select id="dept-filter" onchange="renderReviewTable()">
+            <option value="ALL">전체 부서 보기</option>
+          </select>
+          <select id="check-filter" onchange="renderReviewTable()">
+            <option value="ALL">전체 인원</option>
+            <option value="CHECKED">정산 포함 인원만</option>
+            <option value="UNCHECKED">제외 인원만</option>
+          </select>
+          <input type="text" id="name-search-input" placeholder="성명 또는 식별번호 검색" oninput="renderReviewTable()" style="width:170px;">
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+          <span style="font-size:0.86rem; color:#334155;">정산 대상: <strong id="selected-count-label" style="color:#1d4ed8;">0명</strong></span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="addManualEmployeeRow()">+ 전입·누락 인원 추가</button>
+        </div>
+      </div>
+
+      <div style="font-size:0.84rem; color:#475569; margin-bottom:10px; line-height:1.5;">
+        💡 <strong>실적시간 자동 산식:</strong> <code>min(57, 인정시간) - 초과근무연가전환</code> (예: 인정 66시간 · 연가전환 4시간 → 57 - 4 = <strong>53시간</strong>, 비고에 <code>초과근무연가전환 4시간</code> 자동 기재)
+      </div>
+
+      <div style="overflow-x:auto; max-height:540px;">
+        <table class="data-table edit-table">
+          <thead>
+            <tr>
+              <th style="width:44px; text-align:center;">
+                <input type="checkbox" id="toggle-all-chk" checked onchange="toggleAllVisible(this.checked)" title="현재 표시된 행 전체 선택/해제">
+              </th>
+              <th style="width:92px; text-align:center;">구분</th>
+              <th style="min-width:115px;">출력 직급</th>
+              <th style="min-width:78px;">성명</th>
+              <th style="min-width:95px;">고유식별번호</th>
+              <th style="width:68px; text-align:right;">실출근</th>
+              <th style="width:74px; text-align:right;">출근미달</th>
+              <th style="width:72px; text-align:right;">인정(h)</th>
+              <th style="width:86px; text-align:right; background:#fef9c3;">연가전환(h)</th>
+              <th style="width:80px; text-align:right;">실적시간</th>
+              <th style="min-width:86px;">은행</th>
+              <th style="min-width:165px;">계좌번호</th>
+              <th style="min-width:165px;">비고</th>
+            </tr>
+          </thead>
+          <tbody id="review-tbody"></tbody>
+        </table>
+      </div>
+
+      <div style="display:flex; justify-content:center; margin-top:18px;">
+        <button type="button" class="btn btn-primary" style="padding:12px 28px; font-size:1rem; font-weight:700;" onclick="generateSettlementOutputs()">
+          ✅ 시트1 · 시트2 · 시트3 복붙용 결과 산출하기
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. 시트별 복붙 전용 출력 영역 -->
+    <section id="output-section" class="card" style="display:none;">
+      <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <h3>3. 부서별인사랑파일 붙여넣기용 결과 (원클릭 복사)</h3>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="downloadReferenceWorkbook()">
+          📥 참고용 통합 엑셀 내려받기 (.xlsx)
+        </button>
+      </div>
+
+      <div class="sheet-tabs">
+        <button type="button" class="sheet-tab-btn active" id="tab-btn-s1" onclick="switchSheetTab('s1')">
+          1. 시트1 (Sheet1 · <span id="cnt-s1">0</span>명)
+        </button>
+        <button type="button" class="sheet-tab-btn" id="tab-btn-s2" onclick="switchSheetTab('s2')">
+          2. 시트2 (일반직·일반임기제 · <span id="cnt-s2">0</span>명)
+        </button>
+        <button type="button" class="sheet-tab-btn" id="tab-btn-s3" onclick="switchSheetTab('s3')">
+          3. 시트3 (시간선택제임기제 · <span id="cnt-s3">0</span>명)
+        </button>
+      </div>
+
+      <!-- 탭 1: 시트1 -->
+      <div id="panel-s1">
+        <div class="copy-action-bar">
+          <div style="font-size:0.88rem; color:#1e3a8a;">
+            <strong>시트1 (A4 셀 기준):</strong> 서식을 건드리지 않고 필요한 열만 복사해 엑셀에 바로 <code>Ctrl+V</code> 하세요.
+          </div>
+          <div class="copy-btn-group">
+            <button type="button" class="btn btn-primary btn-sm" onclick="copySheet1Cols('ABC', this)">
+              📋 A~C열 복사 (성명·고유식별번호·출근미달일수)
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="copySheet1Cols('E', this)">
+              📋 E열 복사 (실적시간만)
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="copySheet1Cols('ABCDE', this)">
+              📋 A~E열 전체 복사 (기본시간 10 포함)
+            </button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:54px; text-align:center;">행</th>
+                <th>A: 성명</th>
+                <th>B: 고유식별번호</th>
+                <th style="text-align:center;">C: 출근미달일수</th>
+                <th class="col-muted" style="text-align:center;">D: 기본시간(참고)</th>
+                <th style="text-align:right;">E: 실적시간</th>
+              </tr>
+            </thead>
+            <tbody id="out-s1-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 탭 2: 시트2 -->
+      <div id="panel-s2" style="display:none;">
+        <div class="copy-action-bar">
+          <div style="font-size:0.88rem; color:#1e3a8a;">
+            <strong>시트2 지급내역(1.일반직,일반임기제):</strong> <code>B4</code>에 직급~출근미달, <code>L4</code>에 은행~비고를 붙여넣으세요.
+          </div>
+          <div class="copy-btn-group">
+            <button type="button" class="btn btn-primary btn-sm" onclick="copySheet2Cols('BCD', this)">
+              📋 B~D열 복사 (직급·성명·출근미달일수)
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="copySheet2Cols('LMN', this)">
+              📋 L~N열 복사 (은행·계좌번호·비고)
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="copySheet2Cols('ALL', this)">
+              📋 전체 항목 복사 (직급~비고)
+            </button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:54px; text-align:center;">연번</th>
+                <th>B: 직급</th>
+                <th>C: 성명</th>
+                <th style="text-align:center;">D: 15일중 출근미달일수</th>
+                <th class="col-muted" style="text-align:right;">E: 단가(참고)</th>
+                <th class="col-muted" style="text-align:right;">G: 실적시간(참고)</th>
+                <th>L: 은행</th>
+                <th>M: 계좌번호</th>
+                <th>N: 비고</th>
+              </tr>
+            </thead>
+            <tbody id="out-s2-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 탭 3: 시트3 -->
+      <div id="panel-s3" style="display:none;">
+        <div class="copy-action-bar">
+          <div style="font-size:0.88rem; color:#1e3a8a;">
+            <strong>시트3 (2.임기제):</strong> <code>B4</code>에 직급~실적시간(또는 단가까지), <code>L4</code>에 은행~비고를 붙여넣으세요.
+          </div>
+          <div class="copy-btn-group">
+            <button type="button" class="btn btn-primary btn-sm" onclick="copySheet3Cols('BCDEG', this)">
+              📋 직급·성명·출근미달·단가·실적시간 복사
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="copySheet3Cols('BCDEFG', this)">
+              📋 B~G열 복사 (기본시간 10 포함)
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="copySheet3Cols('LMN', this)">
+              📋 L~N열 복사 (은행·계좌번호·비고)
+            </button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:54px; text-align:center;">연번</th>
+                <th>B: 직급</th>
+                <th>C: 성명</th>
+                <th style="text-align:center;">D: 15일중 출근미달일수</th>
+                <th style="text-align:right;">E: 단가</th>
+                <th class="col-muted" style="text-align:center;">F: 기본(참고)</th>
+                <th style="text-align:right;">G: 실적시간</th>
+                <th>L: 은행</th>
+                <th>M: 계좌번호</th>
+                <th>N: 비고</th>
+              </tr>
+            </thead>
+            <tbody id="out-s3-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 암호화 엑셀 비밀번호 모달 -->
+  <div id="pw-modal" class="modal-overlay" style="display:none;">
+    <div class="modal-box">
+      <h3>🔒 암호화된 엑셀 파일</h3>
+      <p style="font-size:0.9rem; color:#475569; margin-bottom:12px;">
+        엑셀 파일에 설정된 비밀번호를 입력하면 브라우저 메모리에서만 복호화합니다.
+      </p>
+      <input type="password" id="excel-password-input" placeholder="비밀번호 입력" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box;" onkeydown="if(event.key==='Enter') submitExcelPassword()">
+      <div id="pw-modal-error" style="color:#dc2626; font-size:0.84rem; min-height:20px; margin-top:6px;"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closePwModal()">취소</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitExcelPassword()">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // 직급별 기본 단가 및 정렬 우선순위 정의
+    // ============================================================
+    const DEFAULT_UNIT_RATES = {
+      '5급': 16053,
+      '6급': 13692,
+      '7급': 12368,
+      '일반임기제7급': 12368,
+      '8급': 12113,
+      '일반임기제8급': 12113,
+      '9급': 10949,
+      '일반임기제9급': 10949,
+      '시선제임기제가급': 16053,
+      '시선제임기제나급': 13692,
+      '시선제임기제다급': 12368,
+      '시선제임기제라급': 12113,
+      '시선제임기제마급': 10949
+    };
+
+    const RANK_SORT_ORDER = {
+      '5급': 10,
+      '일반임기제5급': 15,
+      '6급': 20,
+      '일반임기제6급': 25,
+      '7급': 30,
+      '일반임기제7급': 35,
+      '8급': 40,
+      '일반임기제8급': 45,
+      '9급': 50,
+      '일반임기제9급': 55,
+      '시선제임기제가급': 110,
+      '시선제임기제나급': 120,
+      '시선제임기제다급': 130,
+      '시선제임기제라급': 140,
+      '시선제임기제마급': 150
+    };
+
+    let unitRates = { ...DEFAULT_UNIT_RATES };
+    let employeeRecords = [];     // 검토·편집 중인 전체 인원 목록
+    let empMasterMap = new Map(); // key: id 또는 name -> { name, id, bank, account, included, rank }
+    let metaPeriod = '';          // 예: 202611
+    let metaWorkDays = 21;        // 예: 21
+    let metaDept = '의사담당관';
+
+    let finalSheet2List = [];
+    let finalSheet3List = [];
+    let finalSheet1List = [];
+
+    let pendingEncryptedBuffer = null;
+    let pendingEncryptedPurpose = null; // 'RAW' | 'MASTER'
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderUnitRateInputs();
+    });
+
+    function renderUnitRateInputs() {
+      const grid = document.getElementById('unit-rate-grid');
+      grid.innerHTML = Object.keys(unitRates).map(rank => `
+        <div class="rate-item">
+          <span>${escapeHtml(rank)}</span>
+          <input type="number" value="${unitRates[rank]}" step="1" onchange="onUnitRateChange('${escapeHtml(rank)}', this.value)">
+        </div>
+      `).join('');
+    }
+
+    function onUnitRateChange(rank, val) {
+      unitRates[rank] = Math.max(0, Number(val) || 0);
+      employeeRecords.forEach(emp => {
+        if (emp.displayRank === rank) {
+          emp.unitPrice = unitRates[rank];
+        }
+      });
+      if (document.getElementById('output-section').style.display !== 'none') {
+        generateSettlementOutputs();
+      }
+    }
+
+    // ============================================================
+    // 직급 문자열 표준화 및 시트 분류
+    // ============================================================
+    function classifyRawRank(rawRankStr) {
+      const s = String(rawRankStr || '').replace(/\s+/g, '').trim();
+      if (!s) {
+        return { sheetType: 'S2', displayRank: '7급' };
+      }
+
+      // 시간선택제임기제 / 한시임기제 / 전문임기제 -> 시트3
+      if (s.includes('시간선택제') || s.includes('시선제') || s.includes('한시임기제') || s.includes('전문임기제')) {
+        if (s.includes('가급')) return { sheetType: 'S3', displayRank: '시선제임기제가급' };
+        if (s.includes('나급')) return { sheetType: 'S3', displayRank: '시선제임기제나급' };
+        if (s.includes('다급')) return { sheetType: 'S3', displayRank: '시선제임기제다급' };
+        if (s.includes('라급')) return { sheetType: 'S3', displayRank: '시선제임기제라급' };
+        if (s.includes('마급')) return { sheetType: 'S3', displayRank: '시선제임기제마급' };
+        return { sheetType: 'S3', displayRank: s };
+      }
+
+      const isGeneralTerm = s.includes('일반임기제');
+      let grade = '';
+      if (s.includes('사무관') || s.includes('5급')) grade = '5급';
+      else if (s.includes('주사보') || s.includes('7급')) grade = '7급';
+      else if (s.includes('주사') || s.includes('6급')) grade = '6급';
+      else if (s.includes('서기보') || s.includes('9급')) grade = '9급';
+      else if (s.includes('서기') || s.includes('8급')) grade = '8급';
+      else grade = s;
+
+      const displayRank = isGeneralTerm ? `일반임기제${grade}` : grade;
+      return { sheetType: 'S2', displayRank };
+    }
+
+    function normalizeBankName(rawBank) {
+      let b = String(rawBank || '').trim();
+      // "011:농협은행" -> "농협" 형태로 정제
+      if (b.includes(':')) {
+        b = b.split(':')[1].trim();
+      }
+      b = b.replace(/은행$/, '').replace(/뱅크$/, '').trim();
+      if (b === '지역 농축협' || b === '농축협') b = '농협';
+      return b;
+    }
+
+    // ============================================================
+    // 암호화 엑셀 감지 및 복호화 모달
+    // ============================================================
+    function checkOleEncrypted(uint8) {
+      if (typeof isOleEncryptedFile === 'function') {
+        return isOleEncryptedFile(uint8);
+      }
+      // BIFF8 .xls도 D0 CF 11 E0 시그니처를 가지므로 SheetJS 우선 시도 후 실패 시 암호화 처리
+      return false;
+    }
+
+    function openPwModal(buffer, purpose) {
+      pendingEncryptedBuffer = buffer;
+      pendingEncryptedPurpose = purpose;
+      document.getElementById('pw-modal-error').textContent = '';
+      const inp = document.getElementById('excel-password-input');
+      inp.value = '';
+      document.getElementById('pw-modal').style.display = 'flex';
+      setTimeout(() => inp.focus(), 50);
+    }
+
+    function closePwModal() {
+      pendingEncryptedBuffer = null;
+      pendingEncryptedPurpose = null;
+      document.getElementById('pw-modal').style.display = 'none';
+    }
+
+    async function submitExcelPassword() {
+      const inp = document.getElementById('excel-password-input');
+      const errEl = document.getElementById('pw-modal-error');
+      const pw = inp.value;
+      if (!pw) {
+        errEl.textContent = '비밀번호를 입력해 주세요.';
+        return;
+      }
+      try {
+        const workbook = await XlsxPopulate.fromDataAsync(pendingEncryptedBuffer, { password: pw });
+        const purpose = pendingEncryptedPurpose;
+        closePwModal();
+
+        if (purpose === 'RAW') {
+          const rows = workbook.sheet(0).usedRange().value();
+          parseRawOvertimeRows(rows);
+        } else if (purpose === 'MASTER') {
+          const sheetsObj = {};
+          workbook.sheets().forEach(sh => {
+            const ur = sh.usedRange();
+            sheetsObj[sh.name()] = ur ? ur.value() : [];
+          });
+          parseMasterWorkbookSheets(sheetsObj);
+        }
+      } catch (e) {
+        errEl.textContent = '비밀번호가 올바르지 않거나 파일을 열 수 없습니다.';
+        inp.select();
+      }
+    }
+
+    // ============================================================
+    // ① 초과근무정산내역 파일 읽기 (.xls / .xlsx)
+    // ============================================================
+    function handleRawOvertimeFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const buf = e.target.result;
+        const uint8 = new Uint8Array(buf);
+        try {
+          const wb = XLSX.read(uint8, { type: 'array' });
+          const sheetName = wb.SheetNames.find(n => n.includes('초과') || n.includes('정산')) || wb.SheetNames[0];
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
+          parseRawOvertimeRows(rows);
+        } catch (err) {
+          // 암호화된 .xlsx인 경우 비밀번호 모달 호출
+          if (uint8[0] === 0xD0 && uint8[1] === 0xCF) {
+            openPwModal(buf, 'RAW');
+          } else {
+            alert('초과근무정산내역 파일을 읽는 중 오류가 발생했습니다: ' + err.message);
+          }
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      document.getElementById('raw-overtime-input').value = '';
+    }
+
+    function parseRawOvertimeRows(rows) {
+      if (!Array.isArray(rows) || rows.length < 2) {
+        alert('초과근무정산내역 파일에 데이터가 없습니다.');
+        return;
+      }
+
+      const headerIdx = rows.findIndex(r =>
+        Array.isArray(r) && r.some(c => String(c || '').trim() === '성명') && r.some(c => String(c || '').trim().includes('식별'))
+      );
+      if (headerIdx === -1) {
+        alert('[성명] 및 [고유식별번호] 열을 찾지 못했습니다. 인사랑 초과근무정산내역 파일인지 확인해 주세요.');
+        return;
+      }
+
+      const headers = rows[headerIdx].map(h => String(h || '').replace(/\s+/g, '').trim());
+      const col = (keywords) => headers.findIndex(h => keywords.some(k => h.includes(k)));
+
+      const idxPeriod = col(['실적연월']);
+      const idxId = col(['고유식별번호', '식별번호']);
+      const idxName = col(['성명']);
+      const idxDept = col(['당시부서', '부서']);
+      const idxRank = col(['직급']);
+      const idxWorkDays = col(['근무일수']);
+      const idxActualDays = col(['실제출근일수', '출근일수']);
+      const idxApproved = col(['인정시간']);
+      const idxLeaveConv = col(['연가전환시간', '연가전환']);
+
+      const parsed = [];
+      const deptSet = new Set();
+
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (!Array.isArray(r)) continue;
+        const name = String(r[idxName] || '').trim();
+        const empId = String(r[idxId] || '').trim();
+        if (!name || name === '계' || name === '합계') continue;
+
+        const period = idxPeriod !== -1 ? String(r[idxPeriod] || '').trim() : '';
+        const dept = idxDept !== -1 ? String(r[idxDept] || '').trim() : '의사담당관';
+        const rawRank = idxRank !== -1 ? String(r[idxRank] || '').trim() : '';
+        const workDays = idxWorkDays !== -1 ? (Number(r[idxWorkDays]) || 21) : 21;
+        const actualDays = idxActualDays !== -1 ? Number(r[idxActualDays]) : 15;
+        const approvedHours = idxApproved !== -1 ? (Number(r[idxApproved]) || 0) : 0;
+        const leaveConvHours = idxLeaveConv !== -1 ? (Number(r[idxLeaveConv]) || 0) : 0;
+
+        if (period && !metaPeriod) metaPeriod = period;
+        if (workDays) metaWorkDays = workDays;
+        if (dept) deptSet.add(dept);
+
+        const { sheetType, displayRank } = classifyRawRank(rawRank);
+        const shortageDays = (!isNaN(actualDays) && actualDays < 15) ? (15 - actualDays) : 0;
+        const netActualHours = Math.max(0, Math.min(57, approvedHours) - leaveConvHours);
+
+        // 마스터 데이터 매칭 (고유식별번호 1순위, 성명 2순위)
+        const master = findEmployeeInMaster(empId, name);
+        const defaultIncluded = master && typeof master.included === 'boolean'
+          ? master.included
+          : (dept === '의사담당관');
+
+        parsed.push({
+          uid: `${empId || name}_${i}`,
+          origOrder: i,
+          included: defaultIncluded,
+          dept,
+          empId,
+          name,
+          rawRank,
+          sheetType,
+          displayRank,
+          unitPrice: unitRates[displayRank] || 12368,
+          actualDays: isNaN(actualDays) ? 15 : actualDays,
+          shortageDays,
+          approvedHours,
+          leaveConvHours,
+          netActualHours,
+          bank: master ? master.bank : '',
+          account: master ? master.account : '',
+          note: leaveConvHours > 0 ? `초과근무연가전환 ${leaveConvHours}시간` : '',
+          isManual: false
+        });
+      }
+
+      if (parsed.length === 0) {
+        alert('파싱된 직원 데이터가 없습니다.');
+        return;
+      }
+
+      // 마스터에는 등록되어 있으나 초과근무정산내역에 없는 전입자(예: 최다빈)가 있으면 미포함/포함 후보로 확인
+      empMasterMap.forEach((m) => {
+        const exists = parsed.some(p => (m.id && p.empId === m.id) || p.name === m.name);
+        if (!exists && m.included) {
+          const { sheetType, displayRank } = classifyRawRank(m.rank || '7급');
+          parsed.push({
+            uid: `MASTER_${m.id || m.name}`,
+            origOrder: 9999,
+            included: true,
+            dept: '의사담당관',
+            empId: m.id || '',
+            name: m.name,
+            rawRank: m.rank || '',
+            sheetType,
+            displayRank,
+            unitPrice: unitRates[displayRank] || 12368,
+            actualDays: 15,
+            shortageDays: 0,
+            approvedHours: 0,
+            leaveConvHours: 0,
+            netActualHours: 0,
+            bank: m.bank || '',
+            account: m.account || '',
+            note: '',
+            isManual: true
+          });
+        }
+      });
+
+      employeeRecords = parsed;
+
+      // 부서 필터 옵션 갱신
+      const deptSel = document.getElementById('dept-filter');
+      deptSel.innerHTML = `<option value="ALL">전체 부서 (${parsed.length}명)</option>` +
+        Array.from(deptSet).map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+
+      document.getElementById('raw-upload-box').classList.add('loaded');
+      const statusEl = document.getElementById('raw-file-status');
+      statusEl.style.display = 'inline-block';
+      statusEl.textContent = `✅ 총 ${parsed.length}명 로드 완료 (${metaPeriod || '당월'})`;
+
+      const pText = metaPeriod.length === 6 ? `${metaPeriod.slice(0, 4)}년 ${Number(metaPeriod.slice(4))}월` : metaPeriod;
+      document.getElementById('period-summary-tag').textContent = `📅 정산월: ${pText} · 근무일수: ${metaWorkDays}일`;
+
+      document.getElementById('review-section').style.display = 'block';
+      renderReviewTable();
+    }
+
+    // ============================================================
+    // ② 직원 계좌 마스터 파일 업로드 / 기존 부서별인사랑파일 역추출 / 다운로드
+    // ============================================================
+    function findEmployeeInMaster(empId, name) {
+      if (empId && empMasterMap.has(`ID:${empId}`)) {
+        return empMasterMap.get(`ID:${empId}`);
+      }
+      if (name && empMasterMap.has(`NAME:${name}`)) {
+        return empMasterMap.get(`NAME:${name}`);
+      }
+      return null;
+    }
+
+    function saveEmployeeToMasterMap(item) {
+      const cleanName = String(item.name || '').trim();
+      const cleanId = String(item.id || '').trim();
+      if (!cleanName && !cleanId) return;
+
+      const existing = findEmployeeInMaster(cleanId, cleanName) || {};
+      const merged = {
+        name: cleanName || existing.name || '',
+        id: cleanId || existing.id || '',
+        bank: item.bank ? normalizeBankName(item.bank) : (existing.bank || ''),
+        account: item.account ? String(item.account).trim() : (existing.account || ''),
+        rank: item.rank ? String(item.rank).trim() : (existing.rank || ''),
+        included: typeof item.included === 'boolean' ? item.included : (typeof existing.included === 'boolean' ? existing.included : true)
+      };
+
+      if (merged.id) empMasterMap.set(`ID:${merged.id}`, merged);
+      if (merged.name) empMasterMap.set(`NAME:${merged.name}`, merged);
+    }
+
+    function handleEmpMasterFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const buf = e.target.result;
+        const uint8 = new Uint8Array(buf);
+        try {
+          const wb = XLSX.read(uint8, { type: 'array' });
+          const sheetsObj = {};
+          wb.SheetNames.forEach(sn => {
+            sheetsObj[sn] = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '' });
+          });
+          parseMasterWorkbookSheets(sheetsObj);
+        } catch (err) {
+          if (uint8[0] === 0xD0 && uint8[1] === 0xCF) {
+            openPwModal(buf, 'MASTER');
+          } else {
+            alert('마스터 파일을 읽는 중 오류가 발생했습니다: ' + err.message);
+          }
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      document.getElementById('emp-master-input').value = '';
+    }
+
+    function parseMasterWorkbookSheets(sheetsObj) {
+      const sheetNames = Object.keys(sheetsObj);
+      // 경우 A: 기존 '부서별인사랑파일' 양식을 올린 경우 (Sheet1 + 지급내역 + 임기제 시트 존재)
+      const hasSheet1 = sheetNames.includes('Sheet1');
+      const paySheets = sheetNames.filter(n => n.includes('지급내역') || n.includes('임기제'));
+
+      let extractedCount = 0;
+
+      if (hasSheet1 && paySheets.length > 0) {
+        const idByName = {};
+        const s1Rows = sheetsObj['Sheet1'] || [];
+        for (let r = 3; r < s1Rows.length; r++) {
+          const nm = String(s1Rows[r][0] || '').trim();
+          const uid = String(s1Rows[r][1] || '').trim();
+          if (nm) idByName[nm] = uid;
+        }
+
+        // 기존 초과근무 데이터가 이미 올라와 있다면 우선 모두 미포함으로 돌린 뒤 파일 내 35명만 포함 체크
+        if (employeeRecords.length > 0) {
+          employeeRecords.forEach(emp => { emp.included = false; });
+        }
+
+        paySheets.forEach(sn => {
+          const rows = sheetsObj[sn] || [];
+          for (let r = 3; r < rows.length; r++) {
+            const rankStr = String(rows[r][1] || '').trim();
+            const nm = String(rows[r][2] || '').trim();
+            const bank = normalizeBankName(rows[r][11]);
+            const acct = String(rows[r][12] || '').trim();
+            if (!nm || nm === '계') continue;
+
+            const uid = idByName[nm] || '';
+            saveEmployeeToMasterMap({
+              name: nm,
+              id: uid,
+              bank,
+              account: acct,
+              rank: rankStr,
+              included: true
+            });
+            extractedCount++;
+          }
+        });
+      } else {
+        // 경우 B: 전용 직원 계좌 마스터 파일 또는 출장여비 마스터 파일
+        const targetSheet = sheetNames.find(n => n.includes('마스터') || n.includes('계좌')) || sheetNames[0];
+        const rows = sheetsObj[targetSheet] || [];
+
+        const NAME_KEYS = ['성명', '출장자명', '이름'];
+        const ID_KEYS = ['고유식별번호', '식별번호'];
+        const BANK_KEYS = ['은행', '은행명'];
+        const ACCT_KEYS = ['계좌번호', '계좌'];
+        const RANK_KEYS = ['직급'];
+        const INC_KEYS = ['정산대상', '포함여부', '비고'];
+
+        let hIdx = rows.findIndex(r => Array.isArray(r) && r.some(c => NAME_KEYS.includes(String(c || '').trim())));
+        if (hIdx === -1) hIdx = 0;
+
+        const headers = rows[hIdx].map(h => String(h || '').trim());
+        const iName = headers.findIndex(h => NAME_KEYS.includes(h));
+        const iId = headers.findIndex(h => ID_KEYS.includes(h));
+        const iBank = headers.findIndex(h => BANK_KEYS.includes(h));
+        const iAcct = headers.findIndex(h => ACCT_KEYS.includes(h));
+        const iRank = headers.findIndex(h => RANK_KEYS.includes(h));
+        const iInc = headers.findIndex(h => INC_KEYS.includes(h));
+
+        if (iName === -1) {
+          alert('마스터 파일에서 [성명] 열을 찾지 못했습니다.');
+          return;
+        }
+
+        for (let r = hIdx + 1; r < rows.length; r++) {
+          const row = rows[r];
+          if (!Array.isArray(row)) continue;
+          const nm = String(row[iName] || '').trim();
+          if (!nm) continue;
+          const uid = iId !== -1 ? String(row[iId] || '').trim() : '';
+          const bank = iBank !== -1 ? normalizeBankName(row[iBank]) : '';
+          const acct = iAcct !== -1 ? String(row[iAcct] || '').trim() : '';
+          const rank = iRank !== -1 ? String(row[iRank] || '').trim() : '';
+          const incRaw = iInc !== -1 ? String(row[iInc] || '').trim() : '';
+          const included = incRaw === '제외' || incRaw === 'N' ? false : true;
+
+          saveEmployeeToMasterMap({ name: nm, id: uid, bank, account: acct, rank, included });
+          extractedCount++;
+        }
+      }
+
+      if (extractedCount === 0) {
+        alert('마스터 파일에서 추출된 직원 정보가 없습니다.');
+        return;
+      }
+
+      // 이미 로드된 초과근무 내역이 있으면 즉시 계좌·정산대상 반영
+      if (employeeRecords.length > 0) {
+        employeeRecords.forEach(emp => {
+          const m = findEmployeeInMaster(emp.empId, emp.name);
+          if (m) {
+            if (m.bank) emp.bank = m.bank;
+            if (m.account) emp.account = m.account;
+            if (typeof m.included === 'boolean') emp.included = m.included;
+          }
+        });
+        renderReviewTable();
+      }
+
+      document.getElementById('master-upload-box').classList.add('loaded');
+      const statusEl = document.getElementById('master-file-status');
+      statusEl.style.display = 'inline-block';
+      statusEl.textContent = `✅ 직원 계좌 마스터 ${extractedCount}명 로드 완료`;
+    }
+
+    function downloadEmpMasterExcel() {
+      // 현재 화면에 입력된 은행·계좌번호·포함여부를 마스터 맵에 병합
+      employeeRecords.forEach(emp => {
+        saveEmployeeToMasterMap({
+          name: emp.name,
+          id: emp.empId,
+          bank: emp.bank,
+          account: emp.account,
+          rank: emp.displayRank,
+          included: emp.included
+        });
+      });
+
+      const uniqueList = [];
+      const seen = new Set();
+      empMasterMap.forEach((val) => {
+        const key = `${val.id}|${val.name}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          uniqueList.push(val);
+        }
+      });
+
+      if (uniqueList.length === 0) {
+        uniqueList.push(
+          { name: '김해욱', id: 'B2309552', rank: '5급', bank: '기업', account: '287-025593-02-011', included: true },
+          { name: '강성국', id: 'A0808932', rank: '9급', bank: '기업', account: '474-008881-01-017', included: true }
+        );
+      }
+
+      const aoa = [['성명', '고유식별번호', '직급', '은행', '계좌번호', '정산대상']];
+      uniqueList.forEach(item => {
+        aoa.push([
+          item.name,
+          item.id,
+          item.rank || '',
+          item.bank || '',
+          item.account || '',
+          item.included === false ? '제외' : '포함'
+        ]);
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [
+        { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 12 }, { wch: 24 }, { wch: 10 }
+      ];
+      XLSX.utils.book_append_sheet(wb, ws, '직원계좌마스터');
+      const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
+      const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      downloadBlob(blob, `직원계좌_마스터_${todayStr}.xlsx`);
+    }
+
+    // ============================================================
+    // ③ 검토 테이블 렌더링 및 실시간 편집
+    // ============================================================
+    function getFilteredRecords() {
+      const deptVal = document.getElementById('dept-filter').value;
+      const chkVal = document.getElementById('check-filter').value;
+      const keyword = document.getElementById('name-search-input').value.trim().toLowerCase();
+
+      return employeeRecords.filter(emp => {
+        if (deptVal !== 'ALL' && emp.dept !== deptVal) return false;
+        if (chkVal === 'CHECKED' && !emp.included) return false;
+        if (chkVal === 'UNCHECKED' && emp.included) return false;
+        if (keyword) {
+          const hit = emp.name.toLowerCase().includes(keyword) || emp.empId.toLowerCase().includes(keyword);
+          if (!hit) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderReviewTable() {
+      const tbody = document.getElementById('review-tbody');
+      const filtered = getFilteredRecords();
+
+      const totalIncluded = employeeRecords.filter(e => e.included).length;
+      document.getElementById('selected-count-label').textContent = `${totalIncluded}명`;
+
+      const rankOptions = Object.keys(unitRates);
+
+      tbody.innerHTML = filtered.map(emp => {
+        const idx = employeeRecords.indexOf(emp);
+        const optHtml = rankOptions.includes(emp.displayRank)
+          ? rankOptions.map(rk => `<option value="${escapeHtml(rk)}" ${emp.displayRank === rk ? 'selected' : ''}>${escapeHtml(rk)}</option>`).join('')
+          : `<option value="${escapeHtml(emp.displayRank)}" selected>${escapeHtml(emp.displayRank)}</option>` +
+            rankOptions.map(rk => `<option value="${escapeHtml(rk)}">${escapeHtml(rk)}</option>`).join('');
+
+        return `
+          <tr class="${emp.included ? '' : 'row-excluded'}">
+            <td style="text-align:center;">
+              <input type="checkbox" ${emp.included ? 'checked' : ''} onchange="onToggleInclude(${idx}, this.checked)">
+            </td>
+            <td style="text-align:center;">
+              <span class="${emp.sheetType === 'S3' ? 'badge-sheet3' : 'badge-sheet2'}">
+                ${emp.sheetType === 'S3' ? '시트3(임기제)' : '시트2(일반)'}
+              </span>
+            </td>
+            <td>
+              <select onchange="onRankSelectChange(${idx}, this.value)">${optHtml}</select>
+            </td>
+            <td>
+              <input type="text" value="${escapeHtml(emp.name)}" onchange="employeeRecords[${idx}].name = this.value.trim()">
+            </td>
+            <td>
+              <input type="text" value="${escapeHtml(emp.empId)}" onchange="employeeRecords[${idx}].empId = this.value.trim()">
+            </td>
+            <td style="text-align:right; color:#475569;">${emp.actualDays}일</td>
+            <td>
+              <input type="number" class="num-cell" min="0" max="15" value="${emp.shortageDays || ''}" placeholder="0" onchange="employeeRecords[${idx}].shortageDays = Math.max(0, Number(this.value) || 0)">
+            </td>
+            <td style="text-align:right; font-weight:600;">${emp.approvedHours}h</td>
+            <td>
+              <input type="number" class="leave-input" min="0" max="57" step="1" value="${emp.leaveConvHours}" oninput="onLeaveConvChange(${idx}, this.value)">
+            </td>
+            <td>
+              <input type="number" id="net-hrs-${idx}" class="num-cell" min="0" max="57" step="1" value="${emp.netActualHours}" style="font-weight:700; color:#1d4ed8;" onchange="employeeRecords[${idx}].netActualHours = Math.max(0, Math.min(57, Number(this.value) || 0))">
+            </td>
+            <td>
+              <input type="text" value="${escapeHtml(emp.bank)}" placeholder="예: 기업" onchange="employeeRecords[${idx}].bank = normalizeBankName(this.value)">
+            </td>
+            <td>
+              <input type="text" value="${escapeHtml(emp.account)}" placeholder="계좌번호" onchange="employeeRecords[${idx}].account = this.value.trim()">
+            </td>
+            <td>
+              <input type="text" id="note-inp-${idx}" value="${escapeHtml(emp.note)}" placeholder="비고" onchange="employeeRecords[${idx}].note = this.value">
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function onToggleInclude(idx, checked) {
+      employeeRecords[idx].included = checked;
+      renderReviewTable();
+    }
+
+    function toggleAllVisible(checked) {
+      const filtered = getFilteredRecords();
+      filtered.forEach(emp => { emp.included = checked; });
+      renderReviewTable();
+    }
+
+    function onRankSelectChange(idx, newRank) {
+      const emp = employeeRecords[idx];
+      emp.displayRank = newRank;
+      emp.sheetType = newRank.startsWith('시선제') ? 'S3' : 'S2';
+      emp.unitPrice = unitRates[newRank] || emp.unitPrice;
+      renderReviewTable();
+    }
+
+    function onLeaveConvChange(idx, val) {
+      const emp = employeeRecords[idx];
+      const conv = Math.max(0, Number(val) || 0);
+      emp.leaveConvHours = conv;
+      emp.netActualHours = Math.max(0, Math.min(57, emp.approvedHours) - conv);
+      emp.note = conv > 0 ? `초과근무연가전환 ${conv}시간` : '';
+
+      const netInput = document.getElementById(`net-hrs-${idx}`);
+      const noteInput = document.getElementById(`note-inp-${idx}`);
+      if (netInput) netInput.value = emp.netActualHours;
+      if (noteInput) noteInput.value = emp.note;
+    }
+
+    function addManualEmployeeRow() {
+      employeeRecords.push({
+        uid: `MANUAL_${Date.now()}`,
+        origOrder: employeeRecords.length + 100,
+        included: true,
+        dept: '의사담당관',
+        empId: '',
+        name: '',
+        rawRank: '7급',
+        sheetType: 'S2',
+        displayRank: '7급',
+        unitPrice: unitRates['7급'] || 12368,
+        actualDays: 15,
+        shortageDays: 0,
+        approvedHours: 0,
+        leaveConvHours: 0,
+        netActualHours: 0,
+        bank: '',
+        account: '',
+        note: '',
+        isManual: true
+      });
+      document.getElementById('dept-filter').value = 'ALL';
+      document.getElementById('check-filter').value = 'ALL';
+      renderReviewTable();
+    }
+
+    // ============================================================
+    // ④ 시트1, 시트2, 시트3 정렬 및 결과 산출
+    // ============================================================
+    function sortEmployeesByRank(list) {
+      return [...list].sort((a, b) => {
+        const oa = RANK_SORT_ORDER[a.displayRank] ?? 99;
+        const ob = RANK_SORT_ORDER[b.displayRank] ?? 99;
+        if (oa !== ob) return oa - ob;
+        return a.origOrder - b.origOrder;
+      });
+    }
+
+    function generateSettlementOutputs() {
+      const selected = employeeRecords.filter(e => e.included && e.name.trim() !== '');
+      if (selected.length === 0) {
+        alert('정산 대상 인원이 1명도 선택되지 않았습니다.');
+        return;
+      }
+
+      const s2Raw = selected.filter(e => e.sheetType === 'S2');
+      const s3Raw = selected.filter(e => e.sheetType === 'S3');
+
+      finalSheet2List = sortEmployeesByRank(s2Raw);
+      finalSheet3List = sortEmployeesByRank(s3Raw);
+      finalSheet1List = [...finalSheet2List, ...finalSheet3List];
+
+      document.getElementById('cnt-s1').textContent = finalSheet1List.length;
+      document.getElementById('cnt-s2').textContent = finalSheet2List.length;
+      document.getElementById('cnt-s3').textContent = finalSheet3List.length;
+
+      renderSheet1Preview();
+      renderSheet2Preview();
+      renderSheet3Preview();
+
+      document.getElementById('output-section').style.display = 'block';
+      document.getElementById('output-section').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function switchSheetTab(tabKey) {
+      ['s1', 's2', 's3'].forEach(k => {
+        document.getElementById(`panel-${k}`).style.display = k === tabKey ? 'block' : 'none';
+        document.getElementById(`tab-btn-${k}`).classList.toggle('active', k === tabKey);
+      });
+    }
+
+    function renderSheet1Preview() {
+      const tbody = document.getElementById('out-s1-tbody');
+      tbody.innerHTML = finalSheet1List.map((e, i) => `
+        <tr>
+          <td style="text-align:center; color:#64748b;">${i + 4}행</td>
+          <td class="col-highlight">${escapeHtml(e.name)}</td>
+          <td class="col-highlight">${escapeHtml(e.empId)}</td>
+          <td class="col-highlight" style="text-align:center;">${e.shortageDays > 0 ? e.shortageDays : ''}</td>
+          <td class="col-muted" style="text-align:center;">10</td>
+          <td class="col-highlight" style="text-align:right; color:#1d4ed8;">${e.netActualHours}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderSheet2Preview() {
+      const tbody = document.getElementById('out-s2-tbody');
+      tbody.innerHTML = finalSheet2List.map((e, i) => `
+        <tr>
+          <td style="text-align:center;">${i + 1}</td>
+          <td class="col-highlight">${escapeHtml(e.displayRank)}</td>
+          <td class="col-highlight">${escapeHtml(e.name)}</td>
+          <td class="col-highlight" style="text-align:center;">${e.shortageDays > 0 ? e.shortageDays : ''}</td>
+          <td class="col-muted" style="text-align:right;">${(unitRates[e.displayRank] || e.unitPrice).toLocaleString()}</td>
+          <td class="col-muted" style="text-align:right;">${e.netActualHours}</td>
+          <td class="col-highlight">${escapeHtml(e.bank)}</td>
+          <td class="col-highlight">${escapeHtml(e.account)}</td>
+          <td class="col-highlight">${escapeHtml(e.note)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderSheet3Preview() {
+      const tbody = document.getElementById('out-s3-tbody');
+      tbody.innerHTML = finalSheet3List.map((e, i) => {
+        const rate = unitRates[e.displayRank] || e.unitPrice;
+        return `
+          <tr>
+            <td style="text-align:center;">${i + 1}</td>
+            <td class="col-highlight">${escapeHtml(e.displayRank)}</td>
+            <td class="col-highlight">${escapeHtml(e.name)}</td>
+            <td class="col-highlight" style="text-align:center;">${e.shortageDays > 0 ? e.shortageDays : ''}</td>
+            <td class="col-highlight" style="text-align:right;">${rate}</td>
+            <td class="col-muted" style="text-align:center;">10</td>
+            <td class="col-highlight" style="text-align:right; color:#1d4ed8;">${e.netActualHours}</td>
+            <td class="col-highlight">${escapeHtml(e.bank)}</td>
+            <td class="col-highlight">${escapeHtml(e.account)}</td>
+            <td class="col-highlight">${escapeHtml(e.note)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ============================================================
+    // ⑤ 엑셀 붙여넣기용 원클릭 TSV 복사 함수
+    // ============================================================
+    function copySheet1Cols(mode, btnEl) {
+      const lines = finalSheet1List.map(e => {
+        const shortStr = e.shortageDays > 0 ? String(e.shortageDays) : '';
+        if (mode === 'ABC') return [e.name, e.empId, shortStr].join('\t');
+        if (mode === 'E') return String(e.netActualHours);
+        return [e.name, e.empId, shortStr, '10', String(e.netActualHours)].join('\t');
+      });
+      copyTsvToClipboard(lines.join('\n'), btnEl);
+    }
+
+    function copySheet2Cols(mode, btnEl) {
+      const lines = finalSheet2List.map(e => {
+        const shortStr = e.shortageDays > 0 ? String(e.shortageDays) : '';
+        const rate = unitRates[e.displayRank] || e.unitPrice;
+        if (mode === 'BCD') return [e.displayRank, e.name, shortStr].join('\t');
+        if (mode === 'LMN') return [e.bank, e.account, e.note].join('\t');
+        return [e.displayRank, e.name, shortStr, String(rate), '10', String(e.netActualHours), e.bank, e.account, e.note].join('\t');
+      });
+      copyTsvToClipboard(lines.join('\n'), btnEl);
+    }
+
+    function copySheet3Cols(mode, btnEl) {
+      const lines = finalSheet3List.map(e => {
+        const shortStr = e.shortageDays > 0 ? String(e.shortageDays) : '';
+        const rate = unitRates[e.displayRank] || e.unitPrice;
+        if (mode === 'BCDEG') return [e.displayRank, e.name, shortStr, String(rate), String(e.netActualHours)].join('\t');
+        if (mode === 'BCDEFG') return [e.displayRank, e.name, shortStr, String(rate), '10', String(e.netActualHours)].join('\t');
+        return [e.bank, e.account, e.note].join('\t');
+      });
+      copyTsvToClipboard(lines.join('\n'), btnEl);
+    }
+
+    async function copyTsvToClipboard(text, btnEl) {
+      try {
+        await navigator.clipboard.writeText(text);
+        if (btnEl) {
+          const origText = btnEl.textContent;
+          btnEl.textContent = '✅ 복사됨! 엑셀에서 Ctrl+V';
+          setTimeout(() => { btnEl.textContent = origText; }, 1800);
+        }
+      } catch (err) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        alert('클립보드에 복사되었습니다. 엑셀에서 Ctrl+V로 붙여넣으세요.');
+      }
+    }
+
+    // ============================================================
+    // ⑥ 참고용 3시트 통합 엑셀 다운로드
+    // ============================================================
+    function downloadReferenceWorkbook() {
+      if (finalSheet1List.length === 0) return;
+
+      const wb = XLSX.utils.book_new();
+      const y = metaPeriod.length === 6 ? metaPeriod.slice(0, 4) : new Date().getFullYear();
+      const m = metaPeriod.length === 6 ? Number(metaPeriod.slice(4)) : (new Date().getMonth() + 1);
+
+      // Sheet1
+      const s1Aoa = [
+        ['=========== 작성시 주의 사항 ==================='],
+        ['성명', '고유식별번호', '출근미달일수', '시간외수당', '', '', '', '야간근무수당', '휴일근무수당'],
+        ['성명', '고유식별번호', '출근미달일수', '기본시간', '실적시간', '조정금액', '조정사유', '시간', '일수']
+      ];
+      finalSheet1List.forEach(e => {
+        s1Aoa.push([e.name, e.empId, e.shortageDays > 0 ? e.shortageDays : '', 10, e.netActualHours, 0, '', 0, 0]);
+      });
+      const ws1 = XLSX.utils.aoa_to_sheet(s1Aoa);
+      XLSX.utils.book_append_sheet(wb, ws1, 'Sheet1');
+
+      // Sheet2 & Sheet3 생성 헬퍼
+      const buildPaySheet = (titleText, list) => {
+        const lastRow = 3 + list.length;
+        const aoa = [
+          [titleText],
+          ['연번', '직급', '성 명', '15일중 출근미달일수', '단가', '기본시간', '실적시간', '기본금액', '실적금액', '조정금액', '합계금액', '은행', '계좌번호', '비 고'],
+          ['계', '', '', '', '', '', { f: `SUM(G4:G${lastRow})` }, { f: `SUM(H4:H${lastRow})` }, { f: `SUM(I4:I${lastRow})` }, { f: `SUM(J4:J${lastRow})` }, { f: `SUM(K4:K${lastRow})` }, '', '', `${m}월 근무일수: ${metaWorkDays}일`]
+        ];
+        list.forEach((e, idx) => {
+          const r = 4 + idx;
+          const rate = unitRates[e.displayRank] || e.unitPrice;
+          aoa.push([
+            idx + 1,
+            e.displayRank,
+            e.name,
+            e.shortageDays > 0 ? e.shortageDays : '',
+            rate,
+            10,
+            e.netActualHours,
+            { f: `E${r}*F${r}-ROUNDDOWN(((E${r}*F${r})*(D${r}/15)),-1)` },
+            { f: `ROUNDDOWN(E${r}*(IF(G${r}>57,57,G${r})),-1)` },
+            '',
+            { f: `SUM(H${r}:J${r})` },
+            e.bank,
+            e.account,
+            e.note
+          ]);
+        });
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        ws['!cols'] = [
+          { wch: 6 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 9 }, { wch: 9 },
+          { wch: 12 }, { wch: 12 }, { wch: 11 }, { wch: 13 }, { wch: 10 }, { wch: 22 }, { wch: 24 }
+        ];
+        return ws;
+      };
+
+      XLSX.utils.book_append_sheet(
+        wb,
+        buildPaySheet(`${y}년 ${m}월 시간외근무수당 지급내역(일반직, 일반임기제)`, finalSheet2List),
+        '지급내역(1.일반직,일반임기제)'
+      );
+      XLSX.utils.book_append_sheet(
+        wb,
+        buildPaySheet(`${y}년 ${m}월 시간외근무수당 지급내역(시선제임기제,한시임기제,전문임기제)`, finalSheet3List),
+        '(2.임기제)'
+      );
+
+      const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      downloadBlob(blob, `부서별인사랑파일_정산결과(${y}년_${m}월).xlsx`);
+    }
+
+    function downloadBlob(blob, filename) {
+      if (typeof triggerBlobDownload === 'function') {
+        triggerBlobDownload(blob, filename);
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
