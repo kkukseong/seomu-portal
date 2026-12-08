@@ -6,6 +6,7 @@
   <title>초과근무수당 정산 - 서무업무 지원 포털</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
   <link rel="stylesheet" href="style.css">
+  <script src="rates.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx-populate@1.21.0/browser/xlsx-populate.min.js"></script>
   <script defer src="common.js"></script>
@@ -121,6 +122,16 @@
       border-radius: 8px;
       padding: 12px 14px;
       margin-bottom: 14px;
+    }
+    .rate-panel-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed #cbd5e1;
     }
     .rate-grid {
       display: grid;
@@ -376,7 +387,7 @@
     <!-- 실시간 엔진 상태 배너 -->
     <div id="engine-status-banner" class="engine-banner">
       <span id="engine-status-text">⏳ 스크립트 초기화 중...</span>
-      <span style="font-size:0.8rem; opacity:0.85;">내장 .xls/.xlsx 파서 탑재 · 드래그 앤 드롭 지원</span>
+      <span id="rates-source-badge" style="font-size:0.8rem; opacity:0.85;">단가 설정 확인 중</span>
     </div>
 
     <!-- 1. 파일 업로드 영역 -->
@@ -422,12 +433,25 @@
         <span id="period-summary-tag" style="font-size:0.88rem; font-weight:700; color:#1e40af;"></span>
       </div>
 
-      <!-- 직급별 단가 설정 -->
+      <!-- 직급별 단가 설정 및 rates.js 내보내기 -->
       <details class="rate-panel">
         <summary style="cursor:pointer; font-weight:700; font-size:0.9rem; color:#1e293b;">
-          ⚙️ 직급별 시간외수당 단가 설정 확인·수정 (봉급표 개정 시 여기서 수정)
+          ⚙️ 직급별 시간외수당 단가 설정 확인·수정 (<code>rates.js</code> 연동)
         </summary>
         <div class="rate-grid" id="unit-rate-grid"></div>
+        <div class="rate-panel-actions">
+          <span style="font-size:0.82rem; color:#475569;">
+            💡 매년 1월 단가 개정 시 위 숫자를 고친 뒤 오른쪽 버튼을 눌러 <code>rates.js</code> 파일에 붙여넣으세요.
+          </span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="copyRatesJsCode(this)">
+              📋 rates.js 코드 복사
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="downloadRatesJsFile()">
+              💾 rates.js 파일 받기
+            </button>
+          </div>
+        </div>
       </details>
 
       <!-- 필터 및 행 추가 툴바 -->
@@ -674,7 +698,6 @@
   </div>
 
   <script>
-    // 전역 오류 화면 직출력 진단기
     window.addEventListener('error', function(ev) {
       const banner = document.getElementById('engine-status-banner');
       const txt = document.getElementById('engine-status-text');
@@ -684,7 +707,7 @@
       }
     });
 
-    const DEFAULT_UNIT_RATES = {
+    const FALLBACK_UNIT_RATES = {
       '5급': 16053,
       '6급': 13692,
       '7급': 12368,
@@ -699,6 +722,9 @@
       '시선제임기제라급': 12113,
       '시선제임기제마급': 10949
     };
+
+    const hasExternalRates = (typeof window.OVERTIME_UNIT_RATES === 'object' && window.OVERTIME_UNIT_RATES !== null);
+    let unitRates = Object.assign({}, hasExternalRates ? window.OVERTIME_UNIT_RATES : FALLBACK_UNIT_RATES);
 
     const RANK_SORT_ORDER = {
       '5급': 10,
@@ -718,7 +744,6 @@
       '시선제임기제마급': 150
     };
 
-    let unitRates = Object.assign({}, DEFAULT_UNIT_RATES);
     let employeeRecords = [];
     let empMasterMap = new Map();
     let loadedLegacyGroups = new Set();
@@ -740,9 +765,15 @@
 
       const banner = document.getElementById('engine-status-banner');
       const txt = document.getElementById('engine-status-text');
+      const srcBadge = document.getElementById('rates-source-badge');
       if (banner && txt) {
         banner.classList.remove('error');
         txt.textContent = '🟢 초과근무정산 엔진 정상 작동 중 · 파일을 선택하거나 끌어다 놓으세요.';
+      }
+      if (srcBadge) {
+        srcBadge.textContent = hasExternalRates
+          ? '✅ 외부 단가파일(rates.js) 연동됨'
+          : 'ℹ️ 기본 단가 적용 중 (rates.js 생성 시 자동 연동)';
       }
     }
 
@@ -832,6 +863,26 @@
       }
     }
 
+    function buildRatesJsContent() {
+      const entries = Object.keys(unitRates)
+        .map(k => `  '${k}': ${Number(unitRates[k]) || 0}`)
+        .join(',\n');
+      return `// 직급별 시간외수당 단가 설정 파일\n` +
+             `// 매년 1월 봉급표 개정 시 아래 숫자만 수정하거나, 홈페이지에서 수정 후 [rates.js 코드 복사] 버튼을 눌러 덮어쓰세요.\n` +
+             `window.OVERTIME_UNIT_RATES = {\n${entries}\n};\n`;
+    }
+
+    async function copyRatesJsCode(btnEl) {
+      const code = buildRatesJsContent();
+      await copyTsvToClipboard(code, btnEl, '✅ rates.js 코드 복사됨! 파일에 붙여넣으세요');
+    }
+
+    function downloadRatesJsFile() {
+      const code = buildRatesJsContent();
+      const blob = new Blob([code], { type: 'application/javascript;charset=utf-8' });
+      downloadBlob(blob, 'rates.js');
+    }
+
     function normalizeEmpGroup(rawVal) {
       const s = String(rawVal || '').trim();
       return s.includes('파견') ? '파견' : '전입';
@@ -876,7 +927,7 @@
     }
 
     // ============================================================
-    // 내장 순수 JS BIFF8 (.xls) 파서 (외부 CDN 없이 100% 로컬 작동)
+    // 내장 순수 JS BIFF8 (.xls) 파서
     // ============================================================
     function decodeRkValue(rk) {
       const isDiv100 = (rk & 1) !== 0;
@@ -1623,7 +1674,7 @@
     }
 
     // ============================================================
-    // 순수 JS 내장 .xlsx 생성기 (외부 CDN 차단 시에도 .xlsx 다운로드 보장)
+    // 순수 JS 내장 .xlsx 생성기
     // ============================================================
     function buildMinimalXlsxBlob(sheets) {
       const enc = new TextEncoder();
@@ -2157,13 +2208,13 @@
       copyTsvToClipboard(lines.join('\n'), btnEl);
     }
 
-    async function copyTsvToClipboard(text, btnEl) {
+    async function copyTsvToClipboard(text, btnEl, customMsg) {
       try {
         await navigator.clipboard.writeText(text);
         if (btnEl) {
           const origText = btnEl.textContent;
-          btnEl.textContent = `✅ [${selectedOutputGroup}] 복사됨! Ctrl+V`;
-          setTimeout(() => { btnEl.textContent = origText; }, 1800);
+          btnEl.textContent = customMsg || `✅ [${selectedOutputGroup}] 복사됨! Ctrl+V`;
+          setTimeout(() => { btnEl.textContent = origText; }, 2000);
         }
       } catch (err) {
         const ta = document.createElement('textarea');
@@ -2172,7 +2223,7 @@
         ta.select();
         document.execCommand('copy');
         document.body.removeChild(ta);
-        alert(`[${selectedOutputGroup}] 데이터가 클립보드에 복사되었습니다. 엑셀에서 Ctrl+V로 붙여넣으세요.`);
+        alert(customMsg || `[${selectedOutputGroup}] 데이터가 클립보드에 복사되었습니다.`);
       }
     }
 
