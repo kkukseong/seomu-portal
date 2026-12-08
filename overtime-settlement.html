@@ -48,6 +48,10 @@
       background: #dcfce7;
       color: #166534;
     }
+    .status-pill.error {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
     .rate-panel {
       background: #f8fafc;
       border: 1px solid #e2e8f0;
@@ -261,6 +265,29 @@
       padding-top: 16px;
       border-top: 1px solid #e2e8f0;
     }
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+    }
+    .modal-box {
+      background: #fff;
+      border-radius: 12px;
+      padding: 22px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+    }
+    .modal-box h3 {
+      margin: 0 0 8px 0;
+      font-size: 1.05rem;
+      color: #0f172a;
+    }
   </style>
 </head>
 <body>
@@ -293,7 +320,7 @@
         <!-- 좌측: 초과근무정산내역 업로드 -->
         <div id="raw-upload-box" class="upload-box">
           <h4>📂 ① 초과근무정산내역 파일 (.xls / .xlsx)</h4>
-          <p>인사랑에서 내려받은 당월 <code>초과근무정산내역</code> 엑셀 파일을 선택하세요. (암호 설정 파일도 자동 지원)</p>
+          <p>인사랑에서 내려받은 당월 <code>초과근무정산내역</code> 엑셀 파일을 선택하세요. (구형 .xls 및 암호 설정 파일 모두 자동 지원)</p>
           <input type="file" id="raw-overtime-input" accept=".xls,.xlsx" hidden onchange="handleRawOvertimeFile(this.files[0])">
           <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('raw-overtime-input').click()">
             초과근무정산내역 선택
@@ -401,7 +428,6 @@
         <h3>3. 부서별인사랑파일 붙여넣기 및 파일 저장 (전입 · 파견 선택)</h3>
       </div>
 
-      <!-- 전입 / 파견 라디오 버튼 선택 바 -->
       <div class="radio-bar">
         <div class="radio-group">
           <span style="font-size:0.92rem; font-weight:700; color:#0f172a;">📌 출력 및 저장 대상 선택:</span>
@@ -543,7 +569,6 @@
         </div>
       </div>
 
-      <!-- 하단 저장 영역 (라디오 버튼 연동) -->
       <div class="bottom-save-bar">
         <div class="radio-group">
           <span style="font-size:0.88rem; font-weight:600; color:#475569;">저장 구분:</span>
@@ -617,11 +642,11 @@
     let unitRates = { ...DEFAULT_UNIT_RATES };
     let employeeRecords = [];
     let empMasterMap = new Map();
-    let loadedLegacyGroups = new Set(); // 기존 부서별인사랑파일을 '전입'·'파견' 각각 불러온 이력 추적
+    let loadedLegacyGroups = new Set();
     let metaPeriod = '';
     let metaWorkDays = 21;
 
-    let selectedOutputGroup = '전입'; // '전입' | '파견'
+    let selectedOutputGroup = '전입';
     let finalSheet2List = [];
     let finalSheet3List = [];
     let finalSheet1List = [];
@@ -700,6 +725,332 @@
     }
 
     // ============================================================
+    // 내장 순수 JS BIFF8 (.xls) 파서 (인사랑 .xls 100% 호환)
+    // ============================================================
+    function decodeRkValue(rk) {
+      const isDiv100 = (rk & 1) !== 0;
+      const isInt = (rk & 2) !== 0;
+      let val;
+      if (isInt) {
+        val = rk >> 2;
+      } else {
+        const tmp = new ArrayBuffer(8);
+        const view = new DataView(tmp);
+        view.setUint32(4, rk & 0xfffffffc, true);
+        val = view.getFloat64(0, true);
+      }
+      return isDiv100 ? val / 100 : val;
+    }
+
+    function parseBiff8XlsToSheets(arrayBuffer) {
+      const u8 = new Uint8Array(arrayBuffer);
+      const dv = new DataView(arrayBuffer);
+      if (u8.length < 512 || u8[0] !== 0xD0 || u8[1] !== 0xCF || u8[2] !== 0x11 || u8[3] !== 0xE0) {
+        throw new Error('NOT_OLE2');
+      }
+
+      const sectorShift = dv.getUint16(30, true);
+      const sectorSize = 1 << sectorShift;
+      const firstDirSec = dv.getInt32(48, true);
+      const firstDifatSec = dv.getInt32(68, true);
+      const numDifatSecs = dv.getUint32(72, true);
+
+      const fatSectors = [];
+      for (let i = 0; i < 109; i++) {
+        const s = dv.getInt32(76 + i * 4, true);
+        if (s >= 0) fatSectors.push(s);
+      }
+
+      let difatSec = firstDifatSec;
+      for (let d = 0; d < numDifatSecs && difatSec >= 0; d++) {
+        const off = (difatSec + 1) * sectorSize;
+        const perSec = (sectorSize / 4) - 1;
+        for (let j = 0; j < perSec; j++) {
+          const s = dv.getInt32(off + j * 4, true);
+          if (s >= 0) fatSectors.push(s);
+        }
+        difatSec = dv.getInt32(off + perSec * 4, true);
+      }
+
+      const fat = [];
+      for (const s of fatSectors) {
+        const off = (s + 1) * sectorSize;
+        for (let j = 0; j < sectorSize; j += 4) {
+          if (off + j + 4 <= u8.length) {
+            fat.push(dv.getInt32(off + j, true));
+          }
+        }
+      }
+
+      const readChain = (startSec) => {
+        const parts = [];
+        let sec = startSec;
+        const visited = new Set();
+        while (sec >= 0 && !visited.has(sec)) {
+          visited.add(sec);
+          const off = (sec + 1) * sectorSize;
+          if (off + sectorSize <= u8.length) {
+            parts.push(u8.subarray(off, off + sectorSize));
+          }
+          sec = fat[sec] !== undefined ? fat[sec] : -2;
+        }
+        const totalLen = parts.reduce((acc, p) => acc + p.length, 0);
+        const out = new Uint8Array(totalLen);
+        let ptr = 0;
+        for (const p of parts) {
+          out.set(p, ptr);
+          ptr += p.length;
+        }
+        return out;
+      };
+
+      const dirBytes = readChain(firstDirSec);
+      const dirView = new DataView(dirBytes.buffer, dirBytes.byteOffset, dirBytes.byteLength);
+      const utf16Dec = new TextDecoder('utf-16le');
+      const latin1Dec = new TextDecoder('latin1');
+
+      let wbStream = null;
+      for (let i = 0; i + 128 <= dirBytes.length; i += 128) {
+        const nameLen = dirView.getUint16(i + 64, true);
+        if (nameLen > 2) {
+          const name = utf16Dec.decode(dirBytes.subarray(i, i + nameLen - 2));
+          const startS = dirView.getInt32(i + 116, true);
+          const streamSz = dirView.getUint32(i + 120, true);
+          if (name === 'Workbook' || name === 'Book') {
+            wbStream = readChain(startS).subarray(0, streamSz);
+            break;
+          }
+        }
+      }
+
+      if (!wbStream || wbStream.length < 8) {
+        throw new Error('NO_WORKBOOK_STREAM');
+      }
+
+      const wbView = new DataView(wbStream.buffer, wbStream.byteOffset, wbStream.byteLength);
+      const sst = [];
+      const boundSheets = [];
+      let pos = 0;
+
+      while (pos + 4 <= wbStream.length) {
+        const rt = wbView.getUint16(pos, true);
+        const rl = wbView.getUint16(pos + 2, true);
+        if (pos + 4 + rl > wbStream.length) break;
+        const recData = wbStream.subarray(pos + 4, pos + 4 + rl);
+        pos += 4 + rl;
+
+        if (rt === 0x002F) {
+          throw new Error('ENCRYPTED_FILE');
+        } else if (rt === 0x0085) {
+          const rView = new DataView(recData.buffer, recData.byteOffset, recData.byteLength);
+          const bsOff = rView.getUint32(0, true);
+          const slen = recData[6];
+          const flags = recData[7];
+          const isWide = (flags & 0x01) !== 0;
+          const sBytes = recData.subarray(8, 8 + slen * (isWide ? 2 : 1));
+          const sname = isWide ? utf16Dec.decode(sBytes) : latin1Dec.decode(sBytes);
+          boundSheets.push({ name: sname, offset: bsOff });
+        } else if (rt === 0x00FC) {
+          const chunks = [recData];
+          while (pos + 4 <= wbStream.length) {
+            const nrt = wbView.getUint16(pos, true);
+            const nrl = wbView.getUint16(pos + 2, true);
+            if (nrt === 0x003C && pos + 4 + nrl <= wbStream.length) {
+              chunks.push(wbStream.subarray(pos + 4, pos + 4 + nrl));
+              pos += 4 + nrl;
+            } else {
+              break;
+            }
+          }
+
+          const c0View = new DataView(chunks[0].buffer, chunks[0].byteOffset, chunks[0].byteLength);
+          const totalStrings = c0View.getUint32(4, true);
+          let cIdx = 0;
+          let cOff = 8;
+
+          for (let s = 0; s < totalStrings; s++) {
+            if (cOff >= chunks[cIdx].length) {
+              cIdx++;
+              cOff = 0;
+            }
+            if (cIdx >= chunks.length) break;
+
+            const slen = chunks[cIdx][cOff] | (chunks[cIdx][cOff + 1] << 8);
+            const flags = chunks[cIdx][cOff + 2];
+            cOff += 3;
+
+            let isWide = (flags & 0x01) !== 0;
+            const hasExt = (flags & 0x04) !== 0;
+            const hasRich = (flags & 0x08) !== 0;
+
+            let rtRuns = 0;
+            if (hasRich) {
+              rtRuns = chunks[cIdx][cOff] | (chunks[cIdx][cOff + 1] << 8);
+              cOff += 2;
+            }
+            let extSz = 0;
+            if (hasExt) {
+              extSz = (chunks[cIdx][cOff] | (chunks[cIdx][cOff + 1] << 8) | (chunks[cIdx][cOff + 2] << 16) | (chunks[cIdx][cOff + 3] << 24)) >>> 0;
+              cOff += 4;
+            }
+
+            let charsLeft = slen;
+            let strVal = '';
+            while (charsLeft > 0 && cIdx < chunks.length) {
+              let avail = chunks[cIdx].length - cOff;
+              if (avail <= 0) {
+                cIdx++;
+                if (cIdx >= chunks.length) break;
+                const contFlag = chunks[cIdx][0];
+                isWide = (contFlag & 0x01) !== 0;
+                cOff = 1;
+                avail = chunks[cIdx].length - 1;
+              }
+              const step = isWide ? 2 : 1;
+              const take = Math.min(charsLeft, Math.floor(avail / step));
+              const slice = chunks[cIdx].subarray(cOff, cOff + take * step);
+              strVal += isWide ? utf16Dec.decode(slice) : latin1Dec.decode(slice);
+              cOff += take * step;
+              charsLeft -= take;
+            }
+            sst.push(strVal);
+
+            let skip = rtRuns * 4 + extSz;
+            while (skip > 0 && cIdx < chunks.length) {
+              const avail = chunks[cIdx].length - cOff;
+              if (skip <= avail) {
+                cOff += skip;
+                skip = 0;
+              } else {
+                skip -= avail;
+                cIdx++;
+                cOff = 0;
+              }
+            }
+          }
+        }
+      }
+
+      const sheetsObj = {};
+      for (const bs of boundSheets) {
+        let p = bs.offset;
+        const cells = new Map();
+        let maxR = 0;
+        let maxC = 0;
+
+        while (p + 4 <= wbStream.length) {
+          const rt = wbView.getUint16(p, true);
+          const rl = wbView.getUint16(p + 2, true);
+          if (p + 4 + rl > wbStream.length) break;
+          const rd = wbStream.subarray(p + 4, p + 4 + rl);
+          const rv = new DataView(rd.buffer, rd.byteOffset, rd.byteLength);
+          p += 4 + rl;
+
+          if (rt === 0x000A) break;
+          if (rt === 0x00FD && rl >= 10) {
+            const r = rv.getUint16(0, true);
+            const c = rv.getUint16(2, true);
+            const idx = rv.getUint32(6, true);
+            cells.set(`${r},${c}`, sst[idx] !== undefined ? sst[idx] : '');
+            if (r > maxR) maxR = r;
+            if (c > maxC) maxC = c;
+          } else if (rt === 0x0203 && rl >= 14) {
+            const r = rv.getUint16(0, true);
+            const c = rv.getUint16(2, true);
+            const val = rv.getFloat64(6, true);
+            cells.set(`${r},${c}`, val);
+            if (r > maxR) maxR = r;
+            if (c > maxC) maxC = c;
+          } else if (rt === 0x027E && rl >= 10) {
+            const r = rv.getUint16(0, true);
+            const c = rv.getUint16(2, true);
+            const rk = rv.getUint32(6, true);
+            cells.set(`${r},${c}`, decodeRkValue(rk));
+            if (r > maxR) maxR = r;
+            if (c > maxC) maxC = c;
+          } else if (rt === 0x00BD && rl >= 10) {
+            const r = rv.getUint16(0, true);
+            const cFirst = rv.getUint16(2, true);
+            const cLast = rv.getUint16(rl - 2, true);
+            for (let c = cFirst; c <= cLast; c++) {
+              const off = 4 + (c - cFirst) * 6;
+              if (off + 6 <= rl - 2) {
+                const rk = rv.getUint32(off + 2, true);
+                cells.set(`${r},${c}`, decodeRkValue(rk));
+              }
+            }
+            if (r > maxR) maxR = r;
+            if (cLast > maxC) maxC = cLast;
+          } else if (rt === 0x0204 && rl >= 8) {
+            const r = rv.getUint16(0, true);
+            const c = rv.getUint16(2, true);
+            const slen = rv.getUint16(6, true);
+            const isWide = rl > 8 && (rd[8] & 0x01) !== 0;
+            const strBytes = rd.subarray(9, 9 + slen * (isWide ? 2 : 1));
+            cells.set(`${r},${c}`, isWide ? utf16Dec.decode(strBytes) : latin1Dec.decode(strBytes));
+            if (r > maxR) maxR = r;
+            if (c > maxC) maxC = c;
+          }
+        }
+
+        const matrix = [];
+        for (let r = 0; r <= maxR; r++) {
+          const rowArr = [];
+          for (let c = 0; c <= maxC; c++) {
+            const v = cells.get(`${r},${c}`);
+            rowArr.push(v !== undefined ? v : '');
+          }
+          matrix.push(rowArr);
+        }
+        sheetsObj[bs.name] = matrix;
+      }
+
+      return sheetsObj;
+    }
+
+    function readAnyExcelBufferToSheets(buf) {
+      const uint8 = new Uint8Array(buf);
+      const isOle2 = uint8.length >= 4 && uint8[0] === 0xD0 && uint8[1] === 0xCF && uint8[2] === 0x11 && uint8[3] === 0xE0;
+
+      // 1순위: 구형 .xls(OLE2)인 경우 내장 BIFF8 파서로 먼저 시도 (한글 UTF-16LE 및 인사랑 서식 100% 호환)
+      if (isOle2) {
+        try {
+          const sheetsObj = parseBiff8XlsToSheets(buf);
+          if (Object.keys(sheetsObj).length > 0) {
+            return sheetsObj;
+          }
+        } catch (biffErr) {
+          if (biffErr.message === 'ENCRYPTED_FILE') {
+            throw new Error('ENCRYPTED_FILE');
+          }
+          // NO_WORKBOOK_STREAM 등 암호화된 .xlsx가 OLE2 컨테이너로 감싸진 경우 아래에서 ENCRYPTED_FILE로 처리
+        }
+      }
+
+      // 2순위: SheetJS (XLSX)로 읽기 (.xlsx 및 일반 통합문서)
+      if (typeof XLSX !== 'undefined') {
+        try {
+          const wb = XLSX.read(uint8, { type: 'array' });
+          const sheetsObj = {};
+          wb.SheetNames.forEach(sn => {
+            sheetsObj[sn] = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '' });
+          });
+          return sheetsObj;
+        } catch (xlsxErr) {
+          if (isOle2) {
+            throw new Error('ENCRYPTED_FILE');
+          }
+          throw xlsxErr;
+        }
+      }
+
+      if (isOle2) {
+        throw new Error('ENCRYPTED_FILE');
+      }
+      throw new Error('엑셀 라이브러리를 불러오지 못했습니다.');
+    }
+
+    // ============================================================
     // 암호화 엑셀 복호화 모달
     // ============================================================
     function openPwModal(buffer, purpose, fileName) {
@@ -734,15 +1085,16 @@
         const fName = pendingEncryptedFileName;
         closePwModal();
 
+        const sheetsObj = {};
+        workbook.sheets().forEach(sh => {
+          const ur = sh.usedRange();
+          sheetsObj[sh.name()] = ur ? ur.value() : [];
+        });
+
         if (purpose === 'RAW') {
-          const rows = workbook.sheet(0).usedRange().value();
-          parseRawOvertimeRows(rows);
+          const firstSheet = Object.keys(sheetsObj)[0];
+          parseRawOvertimeRows(sheetsObj[firstSheet] || []);
         } else if (purpose === 'MASTER') {
-          const sheetsObj = {};
-          workbook.sheets().forEach(sh => {
-            const ur = sh.usedRange();
-            sheetsObj[sh.name()] = ur ? ur.value() : [];
-          });
           parseMasterWorkbookSheets(sheetsObj, fName);
         }
       } catch (e) {
@@ -751,27 +1103,41 @@
       }
     }
 
+    function showStatusPill(elId, text, isError = false) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.style.display = 'inline-block';
+      el.className = isError ? 'status-pill error' : 'status-pill';
+      el.textContent = text;
+    }
+
     // ============================================================
     // ① 초과근무정산내역 파일 읽기 (.xls / .xlsx)
     // ============================================================
     function handleRawOvertimeFile(file) {
       if (!file) return;
+      showStatusPill('raw-file-status', `⏳ '${file.name}' 읽는 중...`, false);
+
       const reader = new FileReader();
       reader.onload = (e) => {
         const buf = e.target.result;
-        const uint8 = new Uint8Array(buf);
         try {
-          const wb = XLSX.read(uint8, { type: 'array' });
-          const sheetName = wb.SheetNames.find(n => n.includes('초과') || n.includes('정산')) || wb.SheetNames[0];
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
-          parseRawOvertimeRows(rows);
+          const sheetsObj = readAnyExcelBufferToSheets(buf);
+          const sheetNames = Object.keys(sheetsObj);
+          const targetSheet = sheetNames.find(n => n.includes('초과') || n.includes('정산')) || sheetNames[0];
+          parseRawOvertimeRows(sheetsObj[targetSheet] || []);
         } catch (err) {
-          if (uint8[0] === 0xD0 && uint8[1] === 0xCF) {
+          if (err.message === 'ENCRYPTED_FILE') {
+            showStatusPill('raw-file-status', '🔒 암호화된 파일입니다. 비밀번호를 입력해 주세요.', false);
             openPwModal(buf, 'RAW', file.name);
           } else {
-            alert('초과근무정산내역 파일을 읽는 중 오류가 발생했습니다: ' + err.message);
+            console.error(err);
+            showStatusPill('raw-file-status', '❌ 오류: ' + err.message, true);
           }
         }
+      };
+      reader.onerror = () => {
+        showStatusPill('raw-file-status', '❌ 파일을 읽을 수 없습니다.', true);
       };
       reader.readAsArrayBuffer(file);
       document.getElementById('raw-overtime-input').value = '';
@@ -779,7 +1145,7 @@
 
     function parseRawOvertimeRows(rows) {
       if (!Array.isArray(rows) || rows.length < 2) {
-        alert('초과근무정산내역 파일에 데이터가 없습니다.');
+        showStatusPill('raw-file-status', '❌ 파일에 데이터가 없습니다.', true);
         return;
       }
 
@@ -787,7 +1153,7 @@
         Array.isArray(r) && r.some(c => String(c || '').trim() === '성명') && r.some(c => String(c || '').trim().includes('식별'))
       );
       if (headerIdx === -1) {
-        alert('[성명] 및 [고유식별번호] 열을 찾지 못했습니다. 인사랑 초과근무정산내역 파일인지 확인해 주세요.');
+        showStatusPill('raw-file-status', '❌ [성명] 및 [고유식별번호] 열을 찾지 못했습니다.', true);
         return;
       }
 
@@ -840,7 +1206,7 @@
           uid: `${empId || name}_${i}`,
           origOrder: i,
           included: defaultIncluded,
-          empGroup: defaultGroup, // '전입' | '파견'
+          empGroup: defaultGroup,
           dept,
           empId,
           name,
@@ -861,11 +1227,10 @@
       }
 
       if (parsed.length === 0) {
-        alert('파싱된 직원 데이터가 없습니다.');
+        showStatusPill('raw-file-status', '❌ 파싱된 직원 데이터가 없습니다.', true);
         return;
       }
 
-      // 마스터에는 포함으로 등록되어 있으나 초과근무정산내역에 없는 전입·파견자 자동 보충
       getUniqueMasterEmployees().forEach((m) => {
         const exists = parsed.some(p => (m.id && p.empId === m.id) || p.name === m.name);
         if (!exists && m.included) {
@@ -902,9 +1267,7 @@
         Array.from(deptSet).map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
 
       document.getElementById('raw-upload-box').classList.add('loaded');
-      const statusEl = document.getElementById('raw-file-status');
-      statusEl.style.display = 'inline-block';
-      statusEl.textContent = `✅ 총 ${parsed.length}명 로드 완료 (${metaPeriod || '당월'})`;
+      showStatusPill('raw-file-status', `✅ 총 ${parsed.length}명 로드 완료 (${metaPeriod || '당월'})`, false);
 
       const pText = metaPeriod.length === 6 ? `${metaPeriod.slice(0, 4)}년 ${Number(metaPeriod.slice(4))}월` : metaPeriod;
       document.getElementById('period-summary-tag').textContent = `📅 정산월: ${pText} · 근무일수: ${metaWorkDays}일`;
@@ -961,22 +1324,21 @@
 
     function handleEmpMasterFile(file) {
       if (!file) return;
+      showStatusPill('master-file-status', `⏳ '${file.name}' 읽는 중...`, false);
+
       const reader = new FileReader();
       reader.onload = (e) => {
         const buf = e.target.result;
-        const uint8 = new Uint8Array(buf);
         try {
-          const wb = XLSX.read(uint8, { type: 'array' });
-          const sheetsObj = {};
-          wb.SheetNames.forEach(sn => {
-            sheetsObj[sn] = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '' });
-          });
+          const sheetsObj = readAnyExcelBufferToSheets(buf);
           parseMasterWorkbookSheets(sheetsObj, file.name);
         } catch (err) {
-          if (uint8[0] === 0xD0 && uint8[1] === 0xCF) {
+          if (err.message === 'ENCRYPTED_FILE') {
+            showStatusPill('master-file-status', '🔒 암호화된 파일입니다. 비밀번호를 입력해 주세요.', false);
             openPwModal(buf, 'MASTER', file.name);
           } else {
-            alert('마스터 파일을 읽는 중 오류가 발생했습니다: ' + err.message);
+            console.error(err);
+            showStatusPill('master-file-status', '❌ 오류: ' + err.message, true);
           }
         }
       };
@@ -992,7 +1354,6 @@
       let extractedCount = 0;
 
       if (hasSheet1 && paySheets.length > 0) {
-        // 기존 '부서별인사랑파일' 업로드 시 파일명에서 '파견' / '전입' 자동 감지
         const fileGroup = String(fileName || '').includes('파견') ? '파견' : '전입';
         loadedLegacyGroups.add(fileGroup);
 
@@ -1004,7 +1365,6 @@
           if (nm) idByName[nm] = uid;
         }
 
-        // 기존 파일을 처음 올릴 때 아직 마스터에 등록되지 않은 인원은 미포함 처리하고, 올린 파일의 인원만 포함 표시
         if (employeeRecords.length > 0 && loadedLegacyGroups.size === 1) {
           employeeRecords.forEach(emp => {
             if (!findEmployeeInMaster(emp.empId, emp.name)) {
@@ -1036,7 +1396,6 @@
           }
         });
       } else {
-        // 전용 직원 계좌 마스터 파일 읽기
         const targetSheet = sheetNames.find(n => n.includes('마스터') || n.includes('계좌')) || sheetNames[0];
         const rows = sheetsObj[targetSheet] || [];
 
@@ -1061,7 +1420,7 @@
         const iInc = headers.findIndex(h => INC_KEYS.includes(h));
 
         if (iName === -1) {
-          alert('마스터 파일에서 [성명] 열을 찾지 못했습니다.');
+          showStatusPill('master-file-status', '❌ 마스터 파일에서 [성명] 열을 찾지 못했습니다.', true);
           return;
         }
 
@@ -1084,11 +1443,10 @@
       }
 
       if (extractedCount === 0) {
-        alert('마스터 파일에서 추출된 직원 정보가 없습니다.');
+        showStatusPill('master-file-status', '❌ 추출된 직원 정보가 없습니다.', true);
         return;
       }
 
-      // 이미 로드된 초과근무 내역에 전입/파견 구분·계좌·정산대상 즉시 반영
       if (employeeRecords.length > 0) {
         employeeRecords.forEach(emp => {
           const m = findEmployeeInMaster(emp.empId, emp.name);
@@ -1107,9 +1465,11 @@
       const cntDispatch = uniqueAll.filter(x => x.empGroup === '파견').length;
 
       document.getElementById('master-upload-box').classList.add('loaded');
-      const statusEl = document.getElementById('master-file-status');
-      statusEl.style.display = 'inline-block';
-      statusEl.textContent = `✅ 마스터 ${uniqueAll.length}명 로드됨 (전입 ${cntTransfer}명 · 파견 ${cntDispatch}명)`;
+      showStatusPill(
+        'master-file-status',
+        `✅ 마스터 ${uniqueAll.length}명 로드됨 (전입 ${cntTransfer}명 · 파견 ${cntDispatch}명)`,
+        false
+      );
     }
 
     function downloadEmpMasterExcel() {
@@ -1134,7 +1494,6 @@
         );
       }
 
-      // 전입 먼저, 파견 다음 순으로 깔끔하게 정렬하여 마스터 저장
       uniqueList.sort((a, b) => {
         if (a.empGroup !== b.empGroup) return a.empGroup === '전입' ? -1 : 1;
         return 0;
@@ -1366,7 +1725,6 @@
     function setSelectedOutputGroup(groupVal) {
       selectedOutputGroup = normalizeEmpGroup(groupVal);
 
-      // 상단·하단 라디오 버튼 및 스타일 동기화
       document.querySelectorAll('input[name="target-group-top"], input[name="target-group-bot"]').forEach(r => {
         r.checked = (r.value === selectedOutputGroup);
       });
@@ -1538,7 +1896,6 @@
       const y = metaPeriod.length === 6 ? metaPeriod.slice(0, 4) : new Date().getFullYear();
       const m = metaPeriod.length === 6 ? Number(metaPeriod.slice(4)) : (new Date().getMonth() + 1);
 
-      // Sheet1
       const s1Aoa = [
         ['=========== 작성시 주의 사항 ==================='],
         ['성명', '고유식별번호', '출근미달일수', '시간외수당', '', '', '', '야간근무수당', '휴일근무수당'],
