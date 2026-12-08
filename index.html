@@ -683,22 +683,29 @@
           const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
           const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
 
-          let headerRowIdx = rows.findIndex(r => r.includes('출장자') && r.includes('결재상태'));
+// '출장자'와 '결재상태'가 포함된 헤더 행 탐색
+          let headerRowIdx = rows.findIndex(r =>
+            Array.isArray(r) &&
+            r.some(cell => String(cell).trim() === '출장자') &&
+            r.some(cell => String(cell).trim() === '결재상태')
+          );
+
           if (headerRowIdx === -1) {
             alert('인사랑 근무지내출장 여비정산신청 양식을 인식하지 못했습니다. 파일 형식을 확인해 주세요.');
             return;
           }
 
           const headers = rows[headerRowIdx].map(h => String(h).trim());
-          const idxName = headers.indexOf('출장자');
-          const idxId = headers.indexOf('식별번호');
-          const idxDept = headers.indexOf('부서');
-          const idxStart = headers.indexOf('출장시작일');
-          const idxEnd = headers.indexOf('출장종료일');
-          const idxPlace = headers.indexOf('출장지');
-          const idxPurpose = headers.indexOf('출장목적');
-          const idxFee = headers.indexOf('여비');
-          const idxStatus = headers.indexOf('결재상태');
+          const idxName = headers.findIndex(h => h === '출장자');
+          const idxId = headers.findIndex(h => h === '식별번호');
+          const idxDept = headers.findIndex(h => h === '부서');
+          const idxStart = headers.findIndex(h => h === '출장시작일');
+          const idxEnd = headers.findIndex(h => h === '출장종료일');
+          const idxPlace = headers.findIndex(h => h === '출장지');
+          const idxPurpose = headers.findIndex(h => h === '출장목적');
+          // '여비', '여비▼', '여비▲' 등 정렬 표시가 붙어도 모두 인식
+          const idxFee = headers.findIndex(h => h === '여비' || h.startsWith('여비'));
+          const idxStatus = headers.findIndex(h => h === '결재상태');
 
           const parsed = [];
           const monthSet = new Set();
