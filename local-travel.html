@@ -83,16 +83,42 @@
           <h3>1. 근무지내출장 결재완료 파일 및 직원 계좌 마스터 불러오기</h3>
         </div>
 
-        <div class="upload-grid">
+<div class="upload-grid">
           <div id="local-raw-box" class="upload-box">
-            <h4>📂 ① 근무지내출장여비정산신청 파일 (.xls / .xlsx)</h4>
-            <p>인사랑에서 내려받은 <code>근무지내출장여비정산신청</code> 파일을 선택하거나 <strong>이 점선 박스 위로 끌어다 놓으세요.</strong> (결재완료 건만 자동 추출)</p>
-            <input type="file" id="local-raw-input" class="visually-hidden-file" accept=".xls,.xlsx">
-            <label for="local-raw-input" class="file-label-btn file-label-primary">
-              📂 관내출장 정산파일 선택
-            </label>
-            <div id="local-raw-status" style="display:none;" class="status-pill"></div>
+            <div>
+              <h4>📂 ① 근무지내출장여비정산신청 파일</h4>
+              <p>인사랑에서 내려받은 <code>근무지내출장여비정산신청</code> 파일을 선택하거나 <strong>이 점선 박스 위로 끌어다 놓으세요.</strong></p>
+            </div>
+            <div>
+              <div class="upload-btn-row">
+                <input type="file" id="local-raw-input" class="visually-hidden-file" accept=".xls,.xlsx">
+                <label for="local-raw-input" class="file-label-btn">
+                  📂 관내출장 정산파일 선택
+                </label>
+              </div>
+              <div id="local-raw-status" style="display:none;" class="status-pill"></div>
+            </div>
           </div>
+
+          <div id="local-master-box" class="upload-box">
+            <div>
+              <h4>📒 ② 직원 계좌 마스터 파일</h4>
+              <p>계좌 마스터 양식을 내려받거나, 기존 마스터·인사랑 파일을 올려 계좌를 자동 연동하세요.</p>
+            </div>
+            <div>
+              <div class="upload-btn-row">
+                <button type="button" class="file-label-btn" onclick="downloadTravelMasterSample()">
+                  📄 마스터 받기
+                </button>
+                <input type="file" id="travel-master-input" class="visually-hidden-file" accept=".xls,.xlsx">
+                <label for="travel-master-input" class="file-label-btn">
+                  📂 마스터 불러오기
+                </label>
+              </div>
+              <div id="local-master-status" style="display:none;" class="status-pill"></div>
+            </div>
+          </div>
+        </div>
 
           <div id="local-master-box" class="upload-box">
             <h4>📒 ② 직원 계좌 마스터 파일 (.xlsx)</h4>
