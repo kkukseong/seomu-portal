@@ -5,11 +5,13 @@
   --text-main: #0f172a;
   --text-body: #334155;
   --text-muted: #64748b;
+  --text-sub: #475569;
   --border: #e2e8f0;
   --border-strong: #cbd5e1;
   --primary: #1d4ed8;
   --primary-hover: #1e40af;
   --primary-soft: #eff6ff;
+  --primary-light: #eff6ff;
   --primary-border: #bfdbfe;
   --success-bg: #ecfdf5;
   --success-text: #065f46;
@@ -216,6 +218,7 @@ header {
 .toggle-switch input:checked + .toggle-slider::before {
   transform: translateX(18px);
 }
+
 /* 공통 카드 */
 .card {
   background: var(--bg-card);
@@ -237,9 +240,22 @@ header {
   border-bottom: 1px solid var(--border);
 }
 
+.card-header h2,
 .card-header h3 {
   margin: 0;
-  font-size: 1.06rem;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.section-subtitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 12px;
+  font-size: 0.98rem;
   font-weight: 700;
   color: var(--text-main);
 }
@@ -294,6 +310,61 @@ header {
   align-items: center;
 }
 
+/* 단일 파일 드롭존 (관외출장 등) */
+.drop-zone {
+  background: #f8fafc;
+  border: 2px dashed var(--border-strong);
+  border-radius: 10px;
+  padding: 28px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+  margin-bottom: 16px;
+}
+
+.drop-zone:hover,
+.drop-zone.dragover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.drop-zone-icon {
+  font-size: 2rem;
+  margin-bottom: 8px;
+}
+
+.drop-zone-title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 4px;
+}
+
+.drop-zone-desc {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+/* 안내 규칙 박스 */
+.rule-box {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--radius-md);
+  padding: 13px 16px;
+  font-size: 0.86rem;
+  color: var(--text-body);
+  line-height: 1.65;
+}
+
+.rule-box code {
+  background: #e2e8f0;
+  color: var(--text-main);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.82rem;
+}
+
 /* 업로드 박스 내 모든 버튼(<button>, <label>) 크기·색상 완전 통일 */
 .file-label-btn,
 .file-label-primary,
@@ -339,12 +410,13 @@ header {
   border: 0;
 }
 
-.status-pill {
+.status-pill,
+.master-status-badge {
   display: inline-block;
-  margin-top: 10px;
-  font-size: 0.83rem;
+  margin-top: 8px;
+  font-size: 0.82rem;
   font-weight: 600;
-  padding: 4px 10px;
+  padding: 3px 10px;
   border-radius: 999px;
   background: #dcfce7;
   color: #166534;
@@ -363,7 +435,11 @@ header {
   margin-bottom: 18px;
 }
 
-.sub-tab-btn {
+.sub-tab-btn,
+.sub-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 10px 18px;
   border: 1px solid var(--border-strong);
   background: #ffffff;
@@ -371,18 +447,62 @@ header {
   border-radius: var(--radius-md);
   font-size: 0.92rem;
   font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
   transition: all 0.15s;
 }
 
-.sub-tab-btn:hover {
+.sub-tab-btn:hover,
+.sub-btn:hover {
   background: var(--bg-subtle);
 }
 
-.sub-tab-btn.active {
+.sub-tab-btn.active,
+.sub-btn.active {
   background: var(--primary);
   border-color: var(--primary);
   color: #ffffff;
+}
+
+/* 툴바 및 버튼 그룹 */
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.filter-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-group label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.filter-group select {
+  padding: 7px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+  font-family: inherit;
+  background: #ffffff;
+}
+
+.btn-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* 일반 버튼 시스템 */
@@ -411,19 +531,172 @@ header {
   background: var(--primary-hover);
 }
 
-.btn-secondary {
+.btn-secondary,
+.btn-outline {
   background: #ffffff;
   color: var(--text-main);
   border-color: var(--border-strong);
 }
 
-.btn-secondary:hover {
+.btn-secondary:hover,
+.btn-outline:hover {
   background: var(--bg-subtle);
+}
+
+.btn-travel-excel {
+  background: #0f766e;
+  color: #ffffff;
+}
+
+.btn-travel-excel:hover {
+  background: #115e59;
+}
+
+.btn-cust-excel {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+
+.btn-cust-excel:hover {
+  background: #1e40af;
 }
 
 .btn-sm {
   padding: 6px 12px;
   font-size: 0.83rem;
+}
+
+/* 요약 통계 바 */
+.summary-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  margin: 14px 0;
+  font-size: 0.9rem;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 140px;
+}
+
+.stat-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.stat-value {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 기안 품의 문구 영역 */
+.draft-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 16px 0 20px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+}
+
+.draft-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.draft-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.draft-block-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #1e3a8a;
+}
+
+.draft-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--text-main);
+  background: #ffffff;
+  resize: vertical;
+}
+
+/* 계좌 마스터 매칭 바 */
+.account-section {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.master-upload-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #f0fdf4;
+  border: 1px dashed #86efac;
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  transition: background-color 0.15s;
+}
+
+.master-upload-info {
+  font-size: 0.86rem;
+  color: var(--text-body);
+  line-height: 1.55;
+}
+
+/* 상태 배지 */
+.badge-ok {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badge-cap {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.row-excluded {
+  opacity: 0.45;
+  background: #f8fafc;
 }
 
 /* 입력 폼 공통 */
@@ -466,22 +739,33 @@ header {
   box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
 }
 
-/* 공통 데이터 테이블 */
-.data-table {
+/* 공통 데이터 테이블 및 테이블 래퍼 */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.data-table,
+.table-wrap table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.87rem;
 }
 
 .data-table th,
-.data-table td {
+.data-table td,
+.table-wrap th,
+.table-wrap td {
   padding: 9px 10px;
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: middle;
 }
 
-.data-table thead th {
+.data-table thead th,
+.table-wrap thead th {
   background: var(--bg-subtle);
   color: var(--text-main);
   font-weight: 700;
@@ -491,18 +775,29 @@ header {
   z-index: 2;
 }
 
-.data-table tbody tr:hover {
+.data-table tbody tr:hover,
+.table-wrap tbody tr:hover {
   background: #f8fafc;
+}
+
+.td-wrap {
+  white-space: normal;
+  word-break: keep-all;
+  min-width: 140px;
 }
 
 .edit-table input[type="text"],
 .edit-table input[type="number"],
-.edit-table select {
+.edit-table select,
+.bank-select,
+.acct-input {
   width: 100%;
-  padding: 5px 7px;
+  padding: 6px 8px;
   border: 1px solid var(--border-strong);
   border-radius: 5px;
   font-size: 0.85rem;
+  font-family: inherit;
+  background: #ffffff;
 }
 
 .text-right {
@@ -539,6 +834,71 @@ header {
   line-height: 1.65;
 }
 
+/* 비밀번호 입력 모달 (out-travel.html / meal-detail.html 공용) */
+.modal-backdrop,
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(15, 23, 42, 0.55);
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-backdrop.show,
+.modal-overlay.show {
+  display: flex;
+}
+
+.modal-box {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  width: 100%;
+  max-width: 420px;
+  box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.18);
+}
+
+.modal-box h3 {
+  margin: 0 0 8px;
+  font-size: 1.06rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.modal-box p {
+  margin: 0 0 12px;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.modal-box input[type="password"] {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 0.92rem;
+  font-family: inherit;
+}
+
+.modal-error {
+  color: #dc2626;
+  font-size: 0.83rem;
+  min-height: 20px;
+  margin-top: 6px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 @media (max-width: 768px) {
   .security-tag {
     display: none;
@@ -547,6 +907,7 @@ header {
     padding: 18px 16px;
   }
 }
+
 /* =========================================================
    추가 개선 스타일: 좌측 열 고정 · 개인정보 마스킹 · 검증 배너 · 인쇄
    ========================================================= */
@@ -675,7 +1036,8 @@ header {
     padding: 0 !important;
   }
 
-  div[style*="overflow-x:auto"] {
+  div[style*="overflow-x:auto"],
+  .table-wrap {
     max-height: none !important;
     overflow: visible !important;
   }
