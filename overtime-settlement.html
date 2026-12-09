@@ -99,6 +99,21 @@
       font-size: 0.88rem;
       background: #fff;
     }
+    .edit-table th.sticky-col-grp,
+    .edit-table td.sticky-col-grp {
+      position: sticky;
+      left: 42px;
+      background: #ffffff;
+      z-index: 1;
+    }
+    .edit-table thead th.sticky-col-grp {
+      background: var(--bg-subtle);
+      z-index: 4;
+    }
+    .edit-table tbody tr:hover td.sticky-col-grp,
+    .edit-table tbody tr.row-excluded td.sticky-col-grp {
+      background: #f8fafc;
+    }
     .edit-table select.grp-transfer {
       background: #eff6ff;
       border-color: #93c5fd;
@@ -408,7 +423,7 @@
               <th class="sticky-col-chk" style="width:42px; text-align:center;">
                 <input type="checkbox" id="toggle-all-chk" checked onchange="toggleAllVisible(this.checked)" title="현재 표시된 행 전체 선택/해제">
               </th>
-              <th id="th-dispatch-group" style="width:82px; text-align:center; display:none;">전입/파견</th>
+              <th id="th-dispatch-group" class="sticky-col-grp" style="width:82px; text-align:center; display:none;">전입/파견</th>
               <th style="width:90px; text-align:center;">시트구분</th>
               <th style="min-width:115px;">출력 직급</th>
               <th class="sticky-col-name" style="min-width:76px;">성명</th>
@@ -677,15 +692,25 @@
     let loadedLegacyGroups = new Set();
     let metaPeriod = '';
     let metaWorkDays = 21;
+    let primaryDeptName = '의사담당관';
 
     let selectedOutputGroup = '전입';
     let finalSheet2List = [];
     let finalSheet3List = [];
     let finalSheet1List = [];
 
-    let pendingEncryptedBuffer = null;
-    let pendingEncryptedPurpose = null;
-    let pendingEncryptedFileName = '';
+    let otEncryptedBuffer = null;
+    let otEncryptedPurpose = null;
+    let otEncryptedFileName = '';
+
+    function resolveUnitRate(rank, fallbackVal) {
+      if (unitRates[rank] !== undefined) return unitRates[rank];
+      if (typeof rank === 'string' && rank.startsWith('일반임기제')) {
+        const baseRank = rank.replace('일반임기제', '');
+        if (unitRates[baseRank] !== undefined) return unitRates[baseRank];
+      }
+      return fallbackVal !== undefined ? fallbackVal : 12368;
+    }
 
     function initOvertimePage() {
       renderUnitRateInputs();
@@ -866,8 +891,8 @@
     function onUnitRateChange(rank, val) {
       unitRates[rank] = Math.max(0, Number(val) || 0);
       employeeRecords.forEach(emp => {
-        if (emp.displayRank === rank) {
-          emp.unitPrice = unitRates[rank];
+        if (emp.displayRank === rank || emp.displayRank === `일반임기제${rank}`) {
+          emp.unitPrice = resolveUnitRate(emp.displayRank, emp.unitPrice);
         }
       });
       if (document.getElementById('output-section').style.display !== 'none') {
@@ -1261,9 +1286,9 @@
 
     // 암호화 엑셀 복호화 모달
     function openPwModal(buffer, purpose, fileName) {
-      pendingEncryptedBuffer = buffer;
-      pendingEncryptedPurpose = purpose;
-      pendingEncryptedFileName = fileName || '';
+      otEncryptedBuffer = buffer;
+      otEncryptedPurpose = purpose;
+      otEncryptedFileName = fileName || '';
       document.getElementById('pw-modal-error').textContent = '';
       const inp = document.getElementById('excel-password-input');
       inp.value = '';
@@ -1272,9 +1297,9 @@
     }
 
     function closePwModal() {
-      pendingEncryptedBuffer = null;
-      pendingEncryptedPurpose = null;
-      pendingEncryptedFileName = '';
+      otEncryptedBuffer = null;
+      otEncryptedPurpose = null;
+      otEncryptedFileName = '';
       document.getElementById('pw-modal').style.display = 'none';
     }
 
@@ -1291,9 +1316,9 @@
         return;
       }
       try {
-        const workbook = await XlsxPopulate.fromDataAsync(pendingEncryptedBuffer, { password: pw });
-        const purpose = pendingEncryptedPurpose;
-        const fName = pendingEncryptedFileName;
+        const workbook = await XlsxPopulate.fromDataAsync(otEncryptedBuffer, { password: pw });
+        const purpose = otEncryptedPurpose;
+        const fName = otEncryptedFileName;
         closePwModal();
 
         const sheetsObj = {};
@@ -1335,13 +1360,13 @@
             origOrder: 9000 + employeeRecords.length,
             included: true,
             empGroup: hasDispatchMode === 'YES' ? (m.empGroup || '전입') : '전입',
-            dept: '의사담당관',
+            dept: primaryDeptName,
             empId: m.id || '',
             name: m.name,
             rawRank: m.rank || displayRank,
             sheetType,
             displayRank,
-            unitPrice: unitRates[displayRank] || 12368,
+            unitPrice: resolveUnitRate(displayRank, 12368),
             actualDays: 15,
             shortageDays: 0,
             approvedHours: 0,
@@ -1425,7 +1450,7 @@
         if (!name || name === '계' || name === '합계') continue;
 
         const period = idxPeriod !== -1 ? String(r[idxPeriod] || '').trim() : '';
-        const dept = idxDept !== -1 ? String(r[idxDept] || '').trim() : '의사담당관';
+        const dept = idxDept !== -1 ? String(r[idxDept] || '').trim() : primaryDeptName;
         const rawRank = idxRank !== -1 ? String(r[idxRank] || '').trim() : '';
         const workDays = idxWorkDays !== -1 ? (Number(r[idxWorkDays]) || 21) : 21;
         const actualDays = idxActualDays !== -1 ? Number(r[idxActualDays]) : 15;
@@ -1460,7 +1485,7 @@
           rawRank,
           sheetType,
           displayRank,
-          unitPrice: unitRates[displayRank] || 12368,
+          unitPrice: resolveUnitRate(displayRank, 12368),
           actualDays: isNaN(actualDays) ? 15 : actualDays,
           shortageDays,
           approvedHours,
@@ -1476,6 +1501,10 @@
       if (parsed.length === 0) {
         showStatusPill('raw-file-status', '❌ 파싱된 직원 데이터가 없습니다.', true);
         return;
+      }
+
+      if (deptSet.size > 0) {
+        primaryDeptName = deptSet.has('의사담당관') ? '의사담당관' : Array.from(deptSet)[0];
       }
 
       employeeRecords = parsed;
@@ -1888,8 +1917,8 @@
       const uniqueList = getUniqueMasterEmployees();
       if (uniqueList.length === 0) {
         uniqueList.push(
-          { name: '김해욱', id: 'B2309552', rank: '5급', empGroup: '전입', bank: '기업', account: '287-025593-02-011', included: true },
-          { name: '박용준', id: 'A1608613', rank: '6급', empGroup: includeGroupCol ? '파견' : '전입', bank: '농협', account: '3020545816301', included: true }
+          { name: '홍길동', id: 'A1234567', rank: '5급', empGroup: '전입', bank: '기업', account: '123-456789-01-012', included: true },
+          { name: '김영희', id: 'B7654321', rank: '6급', empGroup: includeGroupCol ? '파견' : '전입', bank: '농협', account: '3021234567890', included: true }
         );
       }
 
@@ -1922,6 +1951,11 @@
         ws['!cols'] = includeGroupCol
           ? [{ wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 24 }, { wch: 10 }]
           : [{ wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 12 }, { wch: 24 }, { wch: 10 }];
+        const acctColLetter = includeGroupCol ? 'F' : 'E';
+        for (let r = 2; r <= aoa.length; r++) {
+          if (ws[`B${r}`]) ws[`B${r}`].z = '@';
+          if (ws[`${acctColLetter}${r}`]) ws[`${acctColLetter}${r}`].z = '@';
+        }
         XLSX.utils.book_append_sheet(wb, ws, '직원계좌마스터');
         const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
         blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -1980,7 +2014,7 @@
 
         const grpClass = emp.empGroup === '파견' ? 'grp-dispatch' : 'grp-transfer';
         const grpCellHtml = showDispatchCol
-          ? `<td>
+          ? `<td class="sticky-col-grp">
                <select class="${grpClass}" onchange="onEmpGroupChange(${idx}, this.value)">
                  <option value="전입" ${emp.empGroup === '전입' ? 'selected' : ''}>전입</option>
                  <option value="파견" ${emp.empGroup === '파견' ? 'selected' : ''}>파견</option>
@@ -2057,7 +2091,7 @@
       const emp = employeeRecords[idx];
       emp.displayRank = newRank;
       emp.sheetType = newRank.startsWith('시선제') ? 'S3' : 'S2';
-      emp.unitPrice = unitRates[newRank] || emp.unitPrice;
+      emp.unitPrice = resolveUnitRate(newRank, emp.unitPrice);
       renderReviewTable();
     }
 
@@ -2083,13 +2117,13 @@
         origOrder: employeeRecords.length + 100,
         included: true,
         empGroup: defaultGrp,
-        dept: '의사담당관',
+        dept: primaryDeptName,
         empId: '',
         name: '',
         rawRank: '7급',
         sheetType: 'S2',
         displayRank: '7급',
-        unitPrice: unitRates['7급'] || 12368,
+        unitPrice: resolveUnitRate('7급', 12368),
         actualDays: 15,
         shortageDays: 0,
         approvedHours: 0,
@@ -2268,7 +2302,7 @@
         return;
       }
       tbody.innerHTML = finalSheet2List.map((e, i) => {
-        const rate = unitRates[e.displayRank] || e.unitPrice;
+        const rate = resolveUnitRate(e.displayRank, e.unitPrice);
         return `
           <tr>
             <td style="text-align:center;">${i + 1}</td>
@@ -2293,7 +2327,7 @@
         return;
       }
       tbody.innerHTML = finalSheet3List.map((e, i) => {
-        const rate = unitRates[e.displayRank] || e.unitPrice;
+        const rate = resolveUnitRate(e.displayRank, e.unitPrice);
         return `
           <tr>
             <td style="text-align:center;">${i + 1}</td>
@@ -2327,7 +2361,7 @@
       if (finalSheet2List.length === 0) return;
       const lines = finalSheet2List.map(e => {
         const shortStr = e.shortageDays > 0 ? String(e.shortageDays) : '';
-        const rate = unitRates[e.displayRank] || e.unitPrice;
+        const rate = resolveUnitRate(e.displayRank, e.unitPrice);
         if (mode === 'BCDE') return [e.displayRank, e.name, shortStr, String(rate)].join('\t');
         if (mode === 'G') return String(e.netActualHours);
         if (mode === 'LMN') return [e.bank, e.account, e.note].join('\t');
@@ -2340,7 +2374,7 @@
       if (finalSheet3List.length === 0) return;
       const lines = finalSheet3List.map(e => {
         const shortStr = e.shortageDays > 0 ? String(e.shortageDays) : '';
-        const rate = unitRates[e.displayRank] || e.unitPrice;
+        const rate = resolveUnitRate(e.displayRank, e.unitPrice);
         if (mode === 'BCDE') return [e.displayRank, e.name, shortStr, String(rate)].join('\t');
         if (mode === 'G') return String(e.netActualHours);
         if (mode === 'LMN') return [e.bank, e.account, e.note].join('\t');
@@ -2408,7 +2442,7 @@
         ];
         list.forEach((e, idx) => {
           const r = 4 + idx;
-          const rate = unitRates[e.displayRank] || e.unitPrice;
+          const rate = resolveUnitRate(e.displayRank, e.unitPrice);
           aoa.push([
             idx + 1,
             e.displayRank,
@@ -2444,6 +2478,15 @@
         ];
         ws2['!cols'] = cols;
         ws3['!cols'] = cols;
+        for (let r = 4; r <= s1Aoa.length; r++) {
+          if (ws1[`B${r}`]) ws1[`B${r}`].z = '@';
+        }
+        for (let r = 4; r <= s2Aoa.length; r++) {
+          if (ws2[`M${r}`]) ws2[`M${r}`].z = '@';
+        }
+        for (let r = 4; r <= s3Aoa.length; r++) {
+          if (ws3[`M${r}`]) ws3[`M${r}`].z = '@';
+        }
         XLSX.utils.book_append_sheet(wb, ws1, 'Sheet1');
         XLSX.utils.book_append_sheet(wb, ws2, '지급내역(1.일반직,일반임기제)');
         XLSX.utils.book_append_sheet(wb, ws3, '(2.임기제)');
@@ -2471,22 +2514,3 @@
         return;
       }
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
-
-    function escapeHtml(str) {
-      return String(str !== null && str !== undefined ? str : '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-  </script>
-</body>
-</html>
