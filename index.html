@@ -93,6 +93,48 @@
       font-size: 0.82rem;
       color: var(--text-muted);
     }
+    /* 메인 메뉴 카드 3개 호버 시 딥 블루 그라데이션 및 흰색 텍스트 반전 */
+.menu-card,
+.feature-card,
+.portal-card {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+              background 0.24s ease,
+              border-color 0.24s ease;
+}
+
+.menu-card:hover,
+.feature-card:hover,
+.portal-card:hover {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 58%, #1d4ed8 100%) !important;
+  border-color: #1e40af !important;
+  transform: translateY(-4px);
+  box-shadow: 0 14px 28px -6px rgba(15, 23, 42, 0.28),
+              0 4px 10px -2px rgba(29, 78, 216, 0.22);
+}
+
+.menu-card:hover h3,
+.menu-card:hover h4,
+.feature-card:hover h3,
+.feature-card:hover h4,
+.portal-card:hover h3,
+.portal-card:hover h4 {
+  color: #ffffff !important;
+}
+
+.menu-card:hover p,
+.feature-card:hover p,
+.portal-card:hover p {
+  color: rgba(255, 255, 255, 0.88) !important;
+}
+
+.menu-card:hover span,
+.feature-card:hover span,
+.portal-card:hover span {
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+}
   </style>
 </head>
 <body>
