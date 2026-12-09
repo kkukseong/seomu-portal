@@ -4,13 +4,39 @@
   <meta name="robots" content="noindex, nofollow">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>매식비 지급 내역 상세 배분 - 서무업무 지원 포털</title>
+  <title>매식비 지급 내역 상세 배분 (2단계) - 서무업무 지원 포털</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx-populate@1.21.0/browser/xlsx-populate.min.js"></script>
   <script src="common.js"></script>
   <style>
+    .step-flow-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      font-size: 0.86rem;
+    }
+    .step-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #475569;
+    }
+    .step-chip.done {
+      background: #dcfce7;
+      color: #166534;
+    }
+    .step-chip.active {
+      background: var(--primary);
+      color: #ffffff;
+    }
     .top-action-row {
       display: flex;
       justify-content: space-between;
@@ -203,15 +229,21 @@
       <a href="index.html" class="brand">🏛️ 서무업무 지원 포털</a>
       <nav class="nav-tabs">
         <a href="index.html" class="nav-btn">홈</a>
-        <a href="local-travel.html" class="nav-btn">출장여비</a>
+        <a href="overtime-settlement.html" class="nav-btn">초과근무</a>
         <a href="meal-expense.html" class="nav-btn active">급량비</a>
-        <a href="overtime-settlement.html" class="nav-btn">초과근무정산</a>
+        <a href="local-travel.html" class="nav-btn">출장여비</a>
       </nav>
       <span class="security-tag">🔒 브라우저 저장 없음 · 100% 로컬 메모리 처리</span>
     </div>
   </header>
 
   <main class="container">
+    <div class="step-flow-bar">
+      <span class="step-chip done">✓ 1단계 · 초과근무 내역 기반 지급 대상 산출</span>
+      <span style="color:#94a3b8; font-weight:700;">→</span>
+      <span class="step-chip active">2단계 · 장부식당별 비례 배분 및 지급내역서 출력</span>
+    </div>
+
     <div class="top-action-row">
       <button type="button" class="btn btn-secondary btn-sm" onclick="goBackToOvertime()">
         ← 1단계 초과근무 선정 화면으로 돌아가기
@@ -416,7 +448,7 @@
     let restaurantRows = [
       { name: '', balance: '', account: '', phone: '', note: '' }
     ];
-    let uploadedRestaurantMaster = []; // 업로드된 장부식당 마스터 메모리 목록
+    let uploadedRestaurantMaster = [];
     let calculatedResults = [];
     let pendingRestMasterBuffer = null;
 
@@ -436,15 +468,19 @@
       }
 
       const badge = document.getElementById('sheet2-status-badge');
-      if (stateFromStep1 && Array.isArray(stateFromStep1.selectedRows) && stateFromStep1.selectedRows.length > 0) {
-        document.getElementById('total-budget-input').value = stateFromStep1.totalBudget || 0;
-        document.getElementById('unit-price-input').value = stateFromStep1.unitPrice || 9000;
+      if (stateFromStep1) {
+        if (typeof stateFromStep1.totalBudget === 'number') {
+          document.getElementById('total-budget-input').value = stateFromStep1.totalBudget;
+        }
+        if (typeof stateFromStep1.unitPrice === 'number' && stateFromStep1.unitPrice > 0) {
+          document.getElementById('unit-price-input').value = stateFromStep1.unitPrice;
+        }
 
         const pTitle = stateFromStep1.periodTitle || '';
         const dept = stateFromStep1.deptName || '의사담당관';
-        document.getElementById('doc-title-input').value = `${pTitle ? pTitle + ' ' : ''}${dept} 매식비 지급 상세`;
-
-        badge.textContent = `✅ 시트2(초과근무목록 ${stateFromStep1.selectedRows.length}건) 연동 완료`;
+        if (pTitle || stateFromStep1.deptName) {
+          document.getElementById('doc-title-input').value = `${pTitle ? pTitle + ' ' : ''}${dept} 매식비 지급 상세`;
+        }
 
         if (Array.isArray(stateFromStep1.restaurants) && stateFromStep1.restaurants.length > 0) {
           restaurantRows = stateFromStep1.restaurants;
@@ -453,6 +489,10 @@
           uploadedRestaurantMaster = stateFromStep1.uploadedRestaurantMaster;
           updateRestMasterBadge(`✅ 마스터 ${uploadedRestaurantMaster.length}개소 로드됨`);
         }
+      }
+
+      if (stateFromStep1 && Array.isArray(stateFromStep1.selectedRows) && stateFromStep1.selectedRows.length > 0) {
+        badge.textContent = `✅ 시트2(초과근무목록 ${stateFromStep1.selectedRows.length}건) 연동 완료`;
       } else {
         badge.textContent = '⚠️ 1단계 초과근무 파일 없이 단독 입력 모드 (시트2는 빈 양식으로 생성됩니다)';
       }
@@ -460,11 +500,19 @@
 
     function goBackToOvertime() {
       syncInputsToState();
-      if (stateFromStep1) {
-        stateFromStep1.restaurants = restaurantRows;
-        stateFromStep1.uploadedRestaurantMaster = uploadedRestaurantMaster;
-        window.name = 'MEAL_PORTAL_STATE:' + JSON.stringify(stateFromStep1);
-      }
+      const nextState = stateFromStep1 ? { ...stateFromStep1 } : {
+        selectedRows: [],
+        allRecords: [],
+        periodTitle: '',
+        deptName: '의사담당관'
+      };
+      nextState.totalBudget = Number(document.getElementById('total-budget-input').value) || 0;
+      nextState.unitPrice = Math.max(1, Number(document.getElementById('unit-price-input').value) || 9000);
+      nextState.restaurants = restaurantRows;
+      nextState.uploadedRestaurantMaster = uploadedRestaurantMaster;
+
+      window.name = 'MEAL_PORTAL_STATE:' + JSON.stringify(nextState);
+      window.hasUnsavedPortalData = false;
       window.location.href = 'meal-expense.html';
     }
 
@@ -596,7 +644,6 @@
       uploadedRestaurantMaster = parsed;
       updateRestMasterBadge(`✅ 마스터 ${parsed.length}개소 로드됨`);
 
-      // 현재 입력된 행이 비어 있으면 마스터 목록으로 즉시 채우고, 기존 입력이 있으면 중복 없이 병합
       syncInputsToState();
       const nonEmptyExisting = restaurantRows.filter(r =>
         String(r.name || '').trim() !== '' ||
@@ -639,7 +686,6 @@
     function downloadRestaurantMaster() {
       syncInputsToState();
 
-      // 기존 업로드된 마스터 목록을 기준으로 화면에서 추가·수정된 식당을 병합
       const mergedList = uploadedRestaurantMaster.map(m => ({
         name: m.name,
         account: m.account || '',
@@ -671,7 +717,6 @@
         }
       });
 
-      // 아무 데이터도 없는 초기 상태라면 예시 양식 제공
       if (mergedList.length === 0) {
         mergedList.push(
           { name: '고향우렁이마을', account: '기업 168-013242-02-012 정해심', phone: '031-223-4700', note: '' },
@@ -961,7 +1006,6 @@
       const sumPeople = calculatedResults.reduce((acc, r) => acc + r.people, 0);
       const sumAmount = sumPeople * unitPrice;
 
-      // 연도·월 및 부서명 파악 (1단계 초과근무 데이터 우선, 없으면 문서 제목 입력값에서 추출)
       let year = new Date().getFullYear();
       let month = new Date().getMonth() + 1;
       let deptName = (stateFromStep1 && stateFromStep1.deptName) ? stateFromStep1.deptName : '의사담당관';
@@ -989,7 +1033,6 @@
         ? numberToKoreanStrict(sumAmount)
         : String(sumAmount);
 
-      // 실제 배분(급식인원 > 0)된 식당 기준으로 장소 표기
       const activePlaces = calculatedResults.filter(r => r.people > 0);
       const placeList = activePlaces.length > 0 ? activePlaces : calculatedResults;
       const placeText = placeList.length === 1
@@ -1344,9 +1387,9 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
     }
-    // 입력칸 수정 또는 파일 선택 시 이탈 방지 경고 자동 활성화
-document.addEventListener('input', () => { window.hasUnsavedPortalData = true; }, { once: true });
-document.addEventListener('change', () => { window.hasUnsavedPortalData = true; }, { once: true });
+
+    document.addEventListener('input', () => { window.hasUnsavedPortalData = true; }, { once: true });
+    document.addEventListener('change', () => { window.hasUnsavedPortalData = true; }, { once: true });
   </script>
 </body>
 </html>
