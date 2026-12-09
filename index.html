@@ -3,63 +3,127 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>서무업무 지원 포털 - 홈</title>
+  <title>서무업무 지원 포털</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
   <link rel="stylesheet" href="style.css">
   <style>
+    .hero-card {
+      background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
+      border: 1px solid #bfdbfe;
+      border-radius: 14px;
+      padding: 28px 30px;
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+    .hero-card h1 {
+      margin: 0 0 8px;
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.02em;
+    }
+    .hero-card p {
+      margin: 0;
+      font-size: 0.94rem;
+      color: #475569;
+      max-width: 620px;
+    }
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .hero-badge {
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+    }
     .portal-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-      gap: 20px;
-      margin-top: 20px;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 18px;
+      margin-bottom: 24px;
     }
-    .portal-card {
+    .menu-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      background: #ffffff;
-      border: 1.5px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 24px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
       text-decoration: none;
       color: inherit;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
-      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
     }
-    .portal-card:hover {
-      transform: translateY(-3px);
-      border-color: #2563eb;
-      box-shadow: 0 10px 20px -5px rgba(37, 99, 235, 0.14);
+    .menu-card:hover {
+      transform: translateY(-2px);
+      border-color: #93c5fd;
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
     }
-    .portal-card-icon {
-      display: inline-flex;
+    .menu-step-tag {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .menu-card h3 {
+      margin: 0 0 8px;
+      font-size: 1.18rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+    .menu-card p {
+      margin: 0 0 14px;
+      font-size: 0.89rem;
+      color: var(--text-muted);
+    }
+    .menu-feature-list {
+      margin: 0 0 18px;
+      padding-left: 18px;
+      font-size: 0.85rem;
+      color: var(--text-body);
+    }
+    .menu-feature-list li {
+      margin-bottom: 5px;
+    }
+    .menu-card-footer {
+      display: flex;
       align-items: center;
-      justify-content: center;
-      width: 48px;
-      height: 48px;
-      border-radius: 10px;
-      background: #eff6ff;
-      font-size: 1.6rem;
-      margin-bottom: 14px;
-    }
-    .portal-card h3 {
-      margin: 0 0 8px 0;
-      font-size: 1.15rem;
-      color: #0f172a;
-    }
-    .portal-card p {
-      margin: 0 0 18px 0;
-      font-size: 0.9rem;
-      color: #475569;
-      line-height: 1.55;
-    }
-    .portal-card-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 0.9rem;
+      justify-content: space-between;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
       font-weight: 700;
-      color: #1d4ed8;
+      color: var(--primary);
+    }
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    .guide-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.88rem;
+      color: var(--text-body);
+    }
+    .guide-list li {
+      margin-bottom: 7px;
     }
   </style>
 </head>
@@ -69,50 +133,105 @@
       <a href="index.html" class="brand">🏛️ 서무업무 지원 포털</a>
       <nav class="nav-tabs">
         <a href="index.html" class="nav-btn active">홈</a>
-        <a href="local-travel.html" class="nav-btn">출장여비</a>
+        <a href="overtime-settlement.html" class="nav-btn">초과근무</a>
         <a href="meal-expense.html" class="nav-btn">급량비</a>
-        <a href="overtime-settlement.html" class="nav-btn">초과근무정산</a>
+        <a href="local-travel.html" class="nav-btn">출장여비</a>
       </nav>
       <span class="security-tag">🔒 브라우저 저장 없음 · 100% 로컬 메모리 처리</span>
     </div>
   </header>
 
   <main class="container">
-    <section class="page-title-box">
-      <h2>🏛️ 서무업무 자동화 지원 포털</h2>
-      <p>관내·관외 출장여비, 초과근무 급량비, 초과근무수당 정산 내역을 브라우저 내에서 안전하게 자동 산출합니다.</p>
+    <!-- 상단 요약 배너 -->
+    <section class="hero-card">
+      <div>
+        <h1>반복되는 서무 정산 업무를 한 곳에서</h1>
+        <p>인사랑 초과근무 정산 내역 변환부터 매식비 비례 안분, 관내·관외 출장여비 산출 및 결재 문구 생성까지 별도 프로그램 설치 없이 바로 처리합니다.</p>
+        <div class="hero-badges">
+          <span class="hero-badge">🛡️ 계좌·개인정보 서버 미전송</span>
+          <span class="hero-badge">📋 엑셀 열 단위 원클릭 복붙</span>
+          <span class="hero-badge">📄 표준 양식(.xlsx) 즉시 생성</span>
+        </div>
+      </div>
     </section>
 
+    <!-- 3대 핵심 메뉴 카드 (초과근무정산 → 급량비 → 출장여비 순서) -->
     <section class="portal-grid">
-      <!-- 1. 출장여비 정산 -->
-      <a href="local-travel.html" class="portal-card">
+      <a href="overtime-settlement.html" class="menu-card">
         <div>
-          <div class="portal-card-icon">🚗</div>
-          <h3>관내·관외 출장여비 정산</h3>
-          <p>인사랑 출장 내역 파일을 불러와 출장 시간·거리·식비 공제 기준에 따른 여비 지급 명세서를 자동 생성합니다.</p>
+          <span class="menu-step-tag">01 · 월말 정기 정산</span>
+          <h3>⏱️ 초과근무정산</h3>
+          <p>인사랑 초과근무정산내역과 직원 계좌 마스터를 결합해 부서별인사랑파일용 데이터를 산출합니다.</p>
+          <ul class="menu-feature-list">
+            <li>파견 인원 유무 선택 및 최초 계좌 마스터 자동 제작</li>
+            <li>초과근무연가전환 차감 및 실적 0시간 기본시간 대상자 포함</li>
+            <li>시트1 · 시트2 · 시트3 열별 원클릭 복붙 및 엑셀 다운로드</li>
+          </ul>
         </div>
-        <span class="portal-card-link">출장여비 정산 바로가기 →</span>
+        <div class="menu-card-footer">
+          <span>초과근무정산 바로가기</span>
+          <span>→</span>
+        </div>
       </a>
 
-      <!-- 2. 급량비 정산 -->
-      <a href="meal-expense.html" class="portal-card">
+      <a href="meal-expense.html" class="menu-card">
         <div>
-          <div class="portal-card-icon">🍱</div>
-          <h3>초과근무 급량비(매식비) 정산</h3>
-          <p>특근매식비 대상자 자동 판별 및 부서별 급량비 집행 내역서 엑셀 파일을 손쉽게 작성합니다.</p>
+          <span class="menu-step-tag">02 · 매식비 산출</span>
+          <h3>🍱 급량비</h3>
+          <p>초과근무 내역을 바탕으로 급량비 지급 대상자를 선별하고 집행 금액을 정확히 배분합니다.</p>
+          <ul class="menu-feature-list">
+            <li>지급 기준 시간 충족 여부 자동 판별</li>
+            <li>개인별 사용 금액 비례 안분 및 잔액 정산</li>
+            <li>지출 품의 및 정산 보고서 기안 문구 자동 작성</li>
+          </ul>
         </div>
-        <span class="portal-card-link">급량비 정산 바로가기 →</span>
+        <div class="menu-card-footer">
+          <span>급량비 바로가기</span>
+          <span>→</span>
+        </div>
       </a>
 
-      <!-- 3. 초과근무수당 정산 -->
-      <a href="overtime-settlement.html" class="portal-card">
+      <a href="local-travel.html" class="menu-card">
         <div>
-          <div class="portal-card-icon">⏱️</div>
-          <h3>초과근무수당 정산</h3>
-          <p>인사랑 초과근무정산내역과 직원 계좌 마스터(전입·파견 구분 포함)를 결합해 시트별 복붙 데이터 및 엑셀 파일을 생성합니다.</p>
+          <span class="menu-step-tag">03 · 여비 정산</span>
+          <h3>🚗 출장여비</h3>
+          <p>관내·관외 출장여비를 기준에 맞게 먼저 계산하고, 결재완료 정산 내역 문구까지 한 번에 생성합니다.</p>
+          <ul class="menu-feature-list">
+            <li>관내(4시간 미만·이상) 및 관외(일비·식비·숙박비·운임) 계산</li>
+            <li>공용차량 이용·식사 제공 등 감액 기준 자동 반영</li>
+            <li>계산 결과 연동 결재완료 내역 문구 원클릭 복사</li>
+          </ul>
         </div>
-        <span class="portal-card-link">초과근무정산 바로가기 →</span>
+        <div class="menu-card-footer">
+          <span>출장여비 바로가기</span>
+          <span>→</span>
+        </div>
       </a>
+    </section>
+
+    <!-- 하단 실무 가이드 및 보안 안내 -->
+    <section class="info-grid">
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+          <h3>📌 월말 정산 권장 작업 순서</h3>
+        </div>
+        <ol class="guide-list">
+          <li><strong>초과근무정산:</strong> 인사랑 정산내역을 올려 연가전환 시간을 반영하고 시트별 복붙 또는 엑셀 파일을 생성합니다.</li>
+          <li><strong>급량비:</strong> 초과근무 내역을 기준으로 매식비 지급 대상과 개인별 안분 내역을 정리해 기안 문구를 복사합니다.</li>
+          <li><strong>출장여비:</strong> 출장여비 계산기에서 지급액을 확정한 뒤 하단 결재완료 내역 생성기로 정산 문구를 마무리합니다.</li>
+        </ol>
+      </div>
+
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+          <h3>🔒 보안 및 데이터 처리 원칙</h3>
+        </div>
+        <ul class="guide-list">
+          <li><strong>로컬 메모리 전용 처리:</strong> 업로드한 엑셀 파일의 성명, 고유식별번호, 계좌번호는 외부 서버로 전송되지 않습니다.</li>
+          <li><strong>자동 초기화:</strong> 브라우저 탭을 닫거나 새로고침하면 메모리상의 모든 개인정보가 즉시 삭제됩니다.</li>
+          <li><strong>사본 작업 권장:</strong> 기존 인사랑 서식 파일에 붙여넣을 때는 원본 백업 후 활용하세요.</li>
+        </ul>
+      </div>
     </section>
   </main>
 </body>
