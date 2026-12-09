@@ -278,14 +278,16 @@
           <h2 id="page-main-title">⏱️ 초과근무수당 정산 내역 변환</h2>
           <p id="page-main-desc"><strong>직원 계좌 마스터</strong>와 인사랑 <strong>초과근무정산내역</strong>을 결합해 시트별 복붙 데이터 및 엑셀 파일을 생성합니다.</p>
         </div>
-        <label class="dispatch-toggle-card" title="부서 내 파견 인원 구분 사용 여부를 전환합니다">
-          <span class="dispatch-toggle-label">파견 구분</span>
-          <span class="toggle-switch">
-            <input type="checkbox" id="dispatch-mode-toggle" checked onchange="setDispatchMode(this.checked ? 'YES' : 'NO')">
+        <div class="dispatch-toggle-card" title="부서 내 파견 인원 구분 사용 여부를 전환합니다">
+          <span class="dispatch-toggle-title">파견 여부</span>
+          <span class="dispatch-divider"></span>
+          <span id="dispatch-opt-no" class="dispatch-opt active" onclick="setDispatchMode('NO')">없음</span>
+          <label class="toggle-switch">
+            <input type="checkbox" id="dispatch-mode-toggle" onchange="setDispatchMode(this.checked ? 'YES' : 'NO')">
             <span class="toggle-slider"></span>
-          </span>
-          <span id="dispatch-mode-badge" class="dispatch-status-text is-yes">파견 있음</span>
-        </label>
+          </label>
+          <span id="dispatch-opt-yes" class="dispatch-opt" onclick="setDispatchMode('YES')">있음</span>
+        </div>
       </div>
     </section>
 
@@ -344,7 +346,7 @@
     <!-- 2. 정산 대상 검토 및 초과근무연가전환 입력 -->
     <section id="review-section" class="card" style="display:none;">
       <div class="card-header">
-        <h3 id="review-section-title">2. 정산 대상 검토 · 전입/파견 구분 · 초과근무연가전환 입력</h3>
+        <h3 id="review-section-title">2. 정산 대상 검토 · 초과근무연가전환 입력</h3>
         <span id="period-summary-tag" style="font-size:0.88rem; font-weight:700; color:#1e40af;"></span>
       </div>
 
@@ -375,7 +377,7 @@
           <select id="dept-filter" onchange="renderReviewTable()">
             <option value="ALL">전체 부서 보기</option>
           </select>
-          <select id="group-filter" onchange="renderReviewTable()">
+          <select id="group-filter" style="display:none;" onchange="renderReviewTable()">
             <option value="ALL">전입 + 파견 전체</option>
             <option value="전입">전입 직원만</option>
             <option value="파견">파견 직원만</option>
@@ -404,7 +406,7 @@
               <th style="width:42px; text-align:center;">
                 <input type="checkbox" id="toggle-all-chk" checked onchange="toggleAllVisible(this.checked)" title="현재 표시된 행 전체 선택/해제">
               </th>
-              <th id="th-dispatch-group" style="width:82px; text-align:center;">전입/파견</th>
+              <th id="th-dispatch-group" style="width:82px; text-align:center; display:none;">전입/파견</th>
               <th style="width:90px; text-align:center;">시트구분</th>
               <th style="min-width:115px;">출력 직급</th>
               <th style="min-width:76px;">성명</th>
@@ -437,7 +439,7 @@
       </div>
 
       <div class="radio-bar">
-        <div class="radio-group" id="top-dispatch-radio-group">
+        <div class="radio-group" id="top-dispatch-radio-group" style="display:none;">
           <span style="font-size:0.92rem; font-weight:700; color:#0f172a;">📌 출력 및 저장 대상 선택:</span>
           <label class="radio-pill active-transfer" id="pill-top-transfer">
             <input type="radio" name="target-group-top" value="전입" checked onchange="setSelectedOutputGroup('전입')">
@@ -448,7 +450,7 @@
             파견 직원 (<span id="radio-cnt-dispatch">0</span>명)
           </label>
         </div>
-        <div id="no-dispatch-summary-badge" style="display:none; font-size:0.9rem; font-weight:700; color:#1e3a8a;">
+        <div id="no-dispatch-summary-badge" style="font-size:0.9rem; font-weight:700; color:#1e3a8a;">
           📌 정산 대상 전체 (<span id="no-dispatch-total-cnt">0</span>명 · 파견 구분 없음)
         </div>
         <button type="button" class="btn btn-primary btn-sm" id="top-download-btn" onclick="downloadReferenceWorkbook()">
@@ -581,7 +583,7 @@
       </div>
 
       <div class="bottom-save-bar">
-        <div class="radio-group" id="bot-dispatch-radio-group">
+        <div class="radio-group" id="bot-dispatch-radio-group" style="display:none;">
           <span style="font-size:0.88rem; font-weight:600; color:#475569;">저장 구분:</span>
           <label class="radio-pill active-transfer" id="pill-bot-transfer">
             <input type="radio" name="target-group-bot" value="전입" checked onchange="setSelectedOutputGroup('전입')">
@@ -662,7 +664,7 @@
       '시선제임기제마급': 150
     };
 
-    let hasDispatchMode = 'YES';
+    let hasDispatchMode = 'NO';
     let masterExplicitlyLoaded = false;
 
     let employeeRecords = [];
@@ -706,7 +708,7 @@
     }
 
     function setDispatchMode(mode) {
-      hasDispatchMode = (mode === 'NO') ? 'NO' : 'YES';
+      hasDispatchMode = (mode === 'YES') ? 'YES' : 'NO';
       applyDispatchModeUI();
 
       if (employeeRecords.length > 0) {
@@ -725,12 +727,11 @@
       const isYes = hasDispatchMode === 'YES';
 
       const toggleEl = document.getElementById('dispatch-mode-toggle');
-      const badgeEl = document.getElementById('dispatch-mode-badge');
+      const optNo = document.getElementById('dispatch-opt-no');
+      const optYes = document.getElementById('dispatch-opt-yes');
       if (toggleEl) toggleEl.checked = isYes;
-      if (badgeEl) {
-        badgeEl.textContent = isYes ? '파견 있음' : '파견 없음';
-        badgeEl.classList.toggle('is-yes', isYes);
-      }
+      if (optNo) optNo.classList.toggle('active', !isYes);
+      if (optYes) optYes.classList.toggle('active', isYes);
 
       document.getElementById('page-main-title').textContent = isYes
         ? '⏱️ 초과근무수당 정산 내역 변환 (전입 · 파견 구분 지원)'
@@ -1855,15 +1856,14 @@
         });
       });
 
+      const includeGroupCol = (hasDispatchMode === 'YES');
       const uniqueList = getUniqueMasterEmployees();
       if (uniqueList.length === 0) {
         uniqueList.push(
           { name: '김해욱', id: 'B2309552', rank: '5급', empGroup: '전입', bank: '기업', account: '287-025593-02-011', included: true },
-          { name: '박용준', id: 'A1608613', rank: '6급', empGroup: '파견', bank: '농협', account: '3020545816301', included: true }
+          { name: '박용준', id: 'A1608613', rank: '6급', empGroup: includeGroupCol ? '파견' : '전입', bank: '농협', account: '3020545816301', included: true }
         );
       }
-
-      const includeGroupCol = (hasDispatchMode === 'YES');
 
       if (includeGroupCol) {
         uniqueList.sort((a, b) => {
