@@ -408,3 +408,11 @@ function triggerBlobDownload(blob, filename) {
     URL.revokeObjectURL(url);
   }, 200);
 }
+// 작업 중인 데이터가 있을 때 실수로 새로고침/탭 닫기 시 경고 표시
+window.hasUnsavedPortalData = false;
+window.addEventListener('beforeunload', function (e) {
+  if (window.hasUnsavedPortalData) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
