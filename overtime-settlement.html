@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>초과근무수당 정산 - 서무업무 지원 포털</title>
+  <title>초과근무정산 - 서무업무 지원 포털</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
   <link rel="stylesheet" href="style.css">
   <script src="rates.js"></script>
@@ -66,91 +66,6 @@
       background: #eff6ff;
       border-color: #2563eb;
       color: #1d4ed8;
-    }
-    .upload-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-      gap: 16px;
-    }
-    .upload-box {
-      background: #f8fafc;
-      border: 2px dashed #cbd5e1;
-      border-radius: 10px;
-      padding: 18px;
-      transition: border-color 0.2s, background 0.2s;
-    }
-    .upload-box.dragover {
-      border-color: #2563eb;
-      background: #dbeafe;
-    }
-    .upload-box.loaded {
-      border-style: solid;
-      border-color: #93c5fd;
-      background: #eff6ff;
-    }
-    .upload-box h4 {
-      margin: 0 0 6px 0;
-      font-size: 1rem;
-      color: #0f172a;
-    }
-    .upload-box p {
-      margin: 0 0 12px 0;
-      font-size: 0.85rem;
-      color: #475569;
-      line-height: 1.5;
-    }
-    .file-label-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border-radius: 6px;
-      font-size: 0.88rem;
-      font-weight: 700;
-      cursor: pointer;
-      border: 1px solid transparent;
-      user-select: none;
-    }
-    .file-label-primary {
-      background: #1d4ed8;
-      color: #fff;
-    }
-    .file-label-primary:hover {
-      background: #1e40af;
-    }
-    .file-label-secondary {
-      background: #fff;
-      color: #1e293b;
-      border-color: #cbd5e1;
-    }
-    .file-label-secondary:hover {
-      background: #f1f5f9;
-    }
-    .visually-hidden-file {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-    .status-pill {
-      display: inline-block;
-      margin-top: 10px;
-      font-size: 0.83rem;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: #dcfce7;
-      color: #166534;
-    }
-    .status-pill.error {
-      background: #fee2e2;
-      color: #b91c1c;
     }
     .rate-panel {
       background: #f8fafc;
@@ -218,16 +133,6 @@
       border-radius: 6px;
       font-size: 0.88rem;
       background: #fff;
-    }
-    .edit-table input[type="text"],
-    .edit-table input[type="number"],
-    .edit-table select {
-      width: 100%;
-      padding: 5px 7px;
-      border: 1px solid #cbd5e1;
-      border-radius: 5px;
-      font-size: 0.86rem;
-      box-sizing: border-box;
     }
     .edit-table select.grp-transfer {
       background: #eff6ff;
@@ -340,18 +245,6 @@
       border-color: #1d4ed8;
       color: #fff;
     }
-    .copy-action-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      border-radius: 8px;
-      padding: 12px 14px;
-      margin-bottom: 14px;
-    }
     .copy-btn-group {
       display: flex;
       flex-wrap: wrap;
@@ -404,7 +297,7 @@
   <header>
     <div class="nav-container">
       <a href="index.html" class="brand">🏛️ 서무업무 지원 포털</a>
-<nav class="nav-tabs">
+      <nav class="nav-tabs">
         <a href="index.html" class="nav-btn">홈</a>
         <a href="overtime-settlement.html" class="nav-btn active">초과근무</a>
         <a href="meal-expense.html" class="nav-btn">급량비</a>
@@ -417,7 +310,7 @@
   <main class="container">
     <section class="page-title-box">
       <h2 id="page-main-title">⏱️ 초과근무수당 정산 내역 변환</h2>
-      <p id="page-main-desc">인사랑 <strong>초과근무정산내역</strong>과 <strong>직원 계좌 마스터</strong>를 결합해 시트별 복붙 데이터 및 엑셀 파일을 생성합니다.</p>
+      <p id="page-main-desc"><strong>직원 계좌 마스터</strong>와 인사랑 <strong>초과근무정산내역</strong>을 결합해 시트별 복붙 데이터 및 엑셀 파일을 생성합니다.</p>
     </section>
 
     <!-- 실시간 엔진 상태 배너 -->
@@ -426,18 +319,47 @@
       <span id="rates-source-badge" style="font-size:0.8rem; opacity:0.85;">단가 설정 확인 중</span>
     </div>
 
-    <!-- 1. 파일 업로드 영역 -->
+    <!-- 1. 마스터 관리 및 초과근무정산내역 업로드 영역 -->
     <section class="card">
       <div class="card-header">
-        <h3>1. 초과근무정산내역 및 직원 계좌 마스터 불러오기</h3>
+        <h3>1. 마스터 관리 및 초과근무정산내역 업로드</h3>
       </div>
 
       <div class="upload-grid">
-        <!-- 좌측: 초과근무정산내역 업로드 -->
-        <div id="raw-upload-box" class="upload-box">
-          <h4>📂 ① 초과근무정산내역 파일 (.xls / .xlsx)</h4>
+        <!-- 좌측(1번): 마스터 관리 (마스터 받기 → 마스터 불러오기) -->
+        <div id="master-upload-box" class="upload-box">
+          <h4>📒 ① 마스터 관리</h4>
           <div class="mode-choice-bar">
-            <span style="font-weight:700; color:#1e293b;">파견 인원 유무:</span>
+            <span style="font-weight:700; color:#1e293b;">파견 유무:</span>
+            <div class="mode-choice-group">
+              <label class="mode-radio-label active" id="master-mode-yes-lbl">
+                <input type="radio" name="master-dispatch-mode" value="YES" checked onchange="setDispatchMode('YES')">
+                파견 있음
+              </label>
+              <label class="mode-radio-label" id="master-mode-no-lbl">
+                <input type="radio" name="master-dispatch-mode" value="NO" onchange="setDispatchMode('NO')">
+                파견 없음
+              </label>
+            </div>
+          </div>
+          <p>파견 유무를 선택한 뒤 새 마스터를 받거나, 기존 마스터·인사랑 파일을 올려 불러오세요.</p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            <button type="button" class="btn btn-primary btn-sm" id="master-download-btn" onclick="downloadEmpMasterExcel()">
+              📄 마스터 받기
+            </button>
+            <input type="file" id="emp-master-input" class="visually-hidden-file" accept=".xls,.xlsx">
+            <label for="emp-master-input" class="file-label-btn file-label-secondary">
+              📂 마스터 불러오기
+            </label>
+          </div>
+          <div id="master-file-status" style="display:none;" class="status-pill"></div>
+        </div>
+
+        <!-- 우측(2번): 초과근무정산내역 업로드 -->
+        <div id="raw-upload-box" class="upload-box">
+          <h4>📂 ② 초과근무정산내역 업로드</h4>
+          <div class="mode-choice-bar">
+            <span style="font-weight:700; color:#1e293b;">파견 유무:</span>
             <div class="mode-choice-group">
               <label class="mode-radio-label active" id="raw-mode-yes-lbl">
                 <input type="radio" name="raw-dispatch-mode" value="YES" checked onchange="setDispatchMode('YES')">
@@ -449,48 +371,19 @@
               </label>
             </div>
           </div>
-          <p>파견 유무를 선택한 뒤 <code>초과근무정산내역</code> 파일을 선택하거나, <strong>이 점선 박스 위로 끌어다 놓으세요.</strong></p>
+          <p>파견 유무를 확인한 뒤 정산내역 파일을 선택하거나, <strong>이 점선 박스 위로 끌어다 놓으세요.</strong></p>
           <input type="file" id="raw-overtime-input" class="visually-hidden-file" accept=".xls,.xlsx">
           <label for="raw-overtime-input" class="file-label-btn file-label-primary">
-            📂 초과근무정산내역 선택
+            📂 정산내역 파일 선택
           </label>
           <div id="raw-file-status" style="display:none;" class="status-pill"></div>
-        </div>
-
-        <!-- 우측: 직원 계좌 마스터 관리 및 최초 마스터 자동 제작 -->
-        <div id="master-upload-box" class="upload-box">
-          <h4>📒 ② 직원 계좌 마스터 · 최초 마스터 자동 제작</h4>
-          <div class="mode-choice-bar">
-            <span style="font-weight:700; color:#1e293b;">마스터 파견 구분:</span>
-            <div class="mode-choice-group">
-              <label class="mode-radio-label active" id="master-mode-yes-lbl">
-                <input type="radio" name="master-dispatch-mode" value="YES" checked onchange="setDispatchMode('YES')">
-                파견 있음(구분열 포함)
-              </label>
-              <label class="mode-radio-label" id="master-mode-no-lbl">
-                <input type="radio" name="master-dispatch-mode" value="NO" onchange="setDispatchMode('NO')">
-                파견 없음(구분열 생략)
-              </label>
-            </div>
-          </div>
-          <p>기존 <strong>마스터</strong>, <strong>부서별인사랑파일</strong>, 또는 <strong>초과근무정산내역</strong>을 올리면 최초 마스터를 바로 만들어 다운로드할 수 있습니다.</p>
-          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-            <input type="file" id="emp-master-input" class="visually-hidden-file" accept=".xls,.xlsx">
-            <label for="emp-master-input" class="file-label-btn file-label-secondary">
-              📂 마스터 / 기존파일 불러오기
-            </label>
-            <button type="button" class="btn btn-secondary btn-sm" id="master-download-btn" onclick="downloadEmpMasterExcel()">
-              📄 직원 계좌 마스터 받기
-            </button>
-          </div>
-          <div id="master-file-status" style="display:none;" class="status-pill"></div>
         </div>
       </div>
     </section>
 
     <!-- 2. 정산 대상 검토 및 초과근무연가전환 입력 -->
     <section id="review-section" class="card" style="display:none;">
-      <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <div class="card-header">
         <h3 id="review-section-title">2. 정산 대상 검토 · 전입/파견 구분 · 초과근무연가전환 입력</h3>
         <span id="period-summary-tag" style="font-size:0.88rem; font-weight:700; color:#1e40af;"></span>
       </div>
@@ -809,7 +702,6 @@
       '시선제임기제마급': 150
     };
 
-    // hasDispatchMode: 'YES' (파견 있음) | 'NO' (파견 없음)
     let hasDispatchMode = 'YES';
     let masterExplicitlyLoaded = false;
 
@@ -910,11 +802,6 @@
 
       const addBtn = document.getElementById('add-emp-btn');
       if (addBtn) addBtn.textContent = isYes ? '+ 전입·파견 인원 추가' : '+ 대상 인원 추가';
-
-      const masterBtn = document.getElementById('master-download-btn');
-      if (masterBtn) {
-        masterBtn.textContent = isYes ? '📄 마스터 받기(전입/파견 포함)' : '📄 마스터 받기(구분열 없음)';
-      }
 
       updateDownloadButtonsLabel();
     }
@@ -1500,7 +1387,7 @@
     }
 
     // ============================================================
-    // ① 초과근무정산내역 파일 읽기 (.xls / .xlsx)
+    // 초과근무정산내역 파일 읽기
     // ============================================================
     function handleRawOvertimeFile(file) {
       if (!file) return;
@@ -1641,7 +1528,7 @@
     }
 
     // ============================================================
-    // ② 직원 계좌 마스터 · 부서별인사랑파일 · 정산내역으로 최초 마스터 생성
+    // 마스터 관리 및 최초 마스터 자동 제작
     // ============================================================
     function findEmployeeInMaster(empId, name) {
       if (empId && empMasterMap.has(`ID:${empId}`)) {
@@ -1719,7 +1606,6 @@
       let extractedCount = 0;
 
       if (hasSheet1 && paySheets.length > 0) {
-        // 기존 부서별인사랑파일 업로드 -> 최초 마스터 자동 제작용 데이터 추출
         masterExplicitlyLoaded = true;
         const fileGroup = String(fileName || '').includes('파견') ? '파견' : '전입';
         loadedLegacyGroups.add(fileGroup);
@@ -1791,7 +1677,6 @@
           return;
         }
 
-        // 마스터 파일에 '구분' 열이 있고 '파견' 값이 실제 존재할 때 자동 동기화
         if (iGroup !== -1) {
           const hasAnyDispatchInFile = rows.slice(hIdx + 1).some(row => Array.isArray(row) && String(row[iGroup] || '').includes('파견'));
           if (hasAnyDispatchInFile && hasDispatchMode === 'NO') {
@@ -2072,7 +1957,7 @@
     }
 
     // ============================================================
-    // ③ 검토 테이블 렌더링 및 실시간 편집
+    // 검토 테이블 렌더링 및 실시간 편집
     // ============================================================
     function getFilteredRecords() {
       const deptVal = document.getElementById('dept-filter').value;
@@ -2241,7 +2126,7 @@
     }
 
     // ============================================================
-    // ④ 시트1 · 2 · 3 산출 (파견 있음 / 파견 없음 분기)
+    // 시트1 · 2 · 3 산출
     // ============================================================
     function sortEmployeesByRank(list) {
       return [...list].sort((a, b) => {
@@ -2409,7 +2294,7 @@
     }
 
     // ============================================================
-    // ⑤ 엑셀 붙여넣기용 원클릭 TSV 복사 함수
+    // 엑셀 붙여넣기용 원클릭 TSV 복사 함수
     // ============================================================
     function copySheet1Cols(mode, btnEl) {
       if (finalSheet1List.length === 0) return;
@@ -2469,7 +2354,7 @@
     }
 
     // ============================================================
-    // ⑥ 3시트 통합 엑셀 다운로드
+    // 3시트 통합 엑셀 다운로드
     // ============================================================
     function downloadReferenceWorkbook() {
       if (finalSheet1List.length === 0) {
