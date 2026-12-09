@@ -1344,6 +1344,9 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
     }
+    // 입력칸 수정 또는 파일 선택 시 이탈 방지 경고 자동 활성화
+document.addEventListener('input', () => { window.hasUnsavedPortalData = true; }, { once: true });
+document.addEventListener('change', () => { window.hasUnsavedPortalData = true; }, { once: true });
   </script>
 </body>
 </html>
