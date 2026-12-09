@@ -365,8 +365,6 @@
             <button type="button" class="btn btn-primary btn-sm" onclick="copyRatesJsCode(this)">
               📋 rates.js 코드 복사
             </button>
-            <button type="button" class="btn btn-secondary btn-sm" id="privacy-mask-btn" onclick="togglePrivacyMask()">🔒 식별·계좌 가리기</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="add-emp-btn" onclick="addManualEmployeeRow()">+ 대상 인원 추가</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="downloadRatesJsFile()">
               💾 rates.js 파일 받기
             </button>
@@ -394,6 +392,7 @@
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
           <span style="font-size:0.86rem; color:#334155;">정산 대상: <strong id="selected-count-label" style="color:#1d4ed8;">총 0명</strong></span>
+          <button type="button" class="btn btn-secondary btn-sm" id="privacy-mask-btn" onclick="togglePrivacyMask()">🔒 식별·계좌 가리기</button>
           <button type="button" class="btn btn-secondary btn-sm" id="add-emp-btn" onclick="addManualEmployeeRow()">+ 대상 인원 추가</button>
         </div>
       </div>
@@ -406,13 +405,13 @@
         <table class="data-table edit-table">
           <thead>
             <tr>
-              <th style="width:42px; text-align:center;">
+              <th class="sticky-col-chk" style="width:42px; text-align:center;">
                 <input type="checkbox" id="toggle-all-chk" checked onchange="toggleAllVisible(this.checked)" title="현재 표시된 행 전체 선택/해제">
               </th>
               <th id="th-dispatch-group" style="width:82px; text-align:center; display:none;">전입/파견</th>
               <th style="width:90px; text-align:center;">시트구분</th>
               <th style="min-width:115px;">출력 직급</th>
-              <th style="min-width:76px;">성명</th>
+              <th class="sticky-col-name" style="min-width:76px;">성명</th>
               <th style="min-width:95px;">고유식별번호</th>
               <th style="width:64px; text-align:right;">실출근</th>
               <th style="width:72px; text-align:right;">출근미달</th>
@@ -460,6 +459,8 @@
           📥 엑셀 파일 다운로드 (.xlsx)
         </button>
       </div>
+
+      <div id="validation-warn-box" class="validation-warn-box" style="display:none;"></div>
 
       <div class="sheet-tabs">
         <button type="button" class="sheet-tab-btn active" id="tab-btn-s1" onclick="switchSheetTab('s1')">
@@ -669,6 +670,7 @@
 
     let hasDispatchMode = 'NO';
     let masterExplicitlyLoaded = false;
+    let isPrivacyMasked = false;
 
     let employeeRecords = [];
     let empMasterMap = new Map();
@@ -756,6 +758,7 @@
 
       const thGrp = document.getElementById('th-dispatch-group');
       if (thGrp) thGrp.style.display = isYes ? '' : 'none';
+      document.documentElement.style.setProperty('--name-col-left', isYes ? '124px' : '42px');
 
       const topRadioGrp = document.getElementById('top-dispatch-radio-group');
       const botRadioGrp = document.getElementById('bot-dispatch-radio-group');
@@ -780,6 +783,16 @@
         if (topBtn) topBtn.textContent = '📥 엑셀 파일 다운로드 (.xlsx)';
         if (botBtn) botBtn.textContent = '📥 부서별인사랑파일 다운로드 (.xlsx)';
       }
+    }
+
+    function togglePrivacyMask() {
+      isPrivacyMasked = !isPrivacyMasked;
+      const revSec = document.getElementById('review-section');
+      const outSec = document.getElementById('output-section');
+      const btn = document.getElementById('privacy-mask-btn');
+      if (revSec) revSec.classList.toggle('privacy-masked', isPrivacyMasked);
+      if (outSec) outSec.classList.toggle('privacy-masked', isPrivacyMasked);
+      if (btn) btn.textContent = isPrivacyMasked ? '👁️ 식별·계좌 보이기' : '🔒 식별·계좌 가리기';
     }
 
     function bindUploadInputsAndDragDrop() {
@@ -1467,6 +1480,7 @@
 
       employeeRecords = parsed;
       syncMasterOnlyEmployeesToRecords();
+      window.hasUnsavedPortalData = true;
 
       const deptSel = document.getElementById('dept-filter');
       deptSel.innerHTML = `<option value="ALL">전체 부서 (${employeeRecords.length}명)</option>` +
@@ -1667,6 +1681,8 @@
         return;
       }
 
+      window.hasUnsavedPortalData = true;
+
       let addedFromMaster = 0;
       if (employeeRecords.length > 0) {
         employeeRecords.forEach(emp => {
@@ -1708,7 +1724,7 @@
       }
     }
 
-    // 순수 JS 내장 .xlsx 생성기
+    // 순수 JS 내장 .xlsx 생성기 (26열 초과 다중 문자 열 이름 지원)
     function buildMinimalXlsxBlob(sheets) {
       const enc = new TextEncoder();
       const crcTable = new Uint32Array(256);
@@ -1723,6 +1739,15 @@
         return (c ^ 0xffffffff) >>> 0;
       };
       const xmlEsc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const idxToColLetter = (n) => {
+        let s = '';
+        let idx = n;
+        while (idx >= 0) {
+          s = String.fromCharCode((idx % 26) + 65) + s;
+          idx = Math.floor(idx / 26) - 1;
+        }
+        return s;
+      };
 
       const files = [];
       const ctOverrides = [
@@ -1742,7 +1767,7 @@
           const rNum = rIdx + 1;
           wsXml += `<row r="${rNum}">`;
           row.forEach((val, cIdx) => {
-            const colLet = String.fromCharCode(65 + cIdx);
+            const colLet = idxToColLetter(cIdx);
             const ref = `${colLet}${rNum}`;
             if (val && typeof val === 'object' && val.f) {
               wsXml += `<c r="${ref}"><f>${xmlEsc(val.f)}</f></c>`;
@@ -1963,10 +1988,14 @@
              </td>`
           : '';
 
+        const delBtnHtml = emp.isManual
+          ? `<button type="button" class="btn-del-row" title="추가한 행 삭제" onclick="deleteManualEmployeeRow(${idx})">✕</button>`
+          : '';
+
         return `
           <tr class="${emp.included ? '' : 'row-excluded'}">
-            <td style="text-align:center;">
-              <input type="checkbox" ${emp.included ? 'checked' : ''} onchange="onToggleInclude(${idx}, this.checked)">
+            <td class="sticky-col-chk" style="text-align:center; white-space:nowrap;">
+              <input type="checkbox" ${emp.included ? 'checked' : ''} onchange="onToggleInclude(${idx}, this.checked)">${delBtnHtml}
             </td>
             ${grpCellHtml}
             <td style="text-align:center;">
@@ -1977,11 +2006,11 @@
             <td>
               <select onchange="onRankSelectChange(${idx}, this.value)">${optHtml}</select>
             </td>
-            <td>
+            <td class="sticky-col-name">
               <input type="text" value="${escapeHtml(emp.name)}" onchange="employeeRecords[${idx}].name = this.value.trim()">
             </td>
             <td>
-              <input type="text" value="${escapeHtml(emp.empId)}" onchange="employeeRecords[${idx}].empId = this.value.trim()">
+              <input type="text" class="sensitive-field" value="${escapeHtml(emp.empId)}" onchange="employeeRecords[${idx}].empId = this.value.trim()">
             </td>
             <td style="text-align:right; color:#475569;">${emp.actualDays}일</td>
             <td>
@@ -1998,7 +2027,7 @@
               <input type="text" value="${escapeHtml(emp.bank)}" placeholder="예: 기업" onchange="employeeRecords[${idx}].bank = normalizeBankName(this.value)">
             </td>
             <td>
-              <input type="text" value="${escapeHtml(emp.account)}" placeholder="계좌번호" onchange="employeeRecords[${idx}].account = this.value.trim()">
+              <input type="text" class="sensitive-field" value="${escapeHtml(emp.account)}" placeholder="계좌번호" onchange="employeeRecords[${idx}].account = this.value.trim()">
             </td>
             <td>
               <input type="text" id="note-inp-${idx}" value="${escapeHtml(emp.note)}" placeholder="비고" onchange="employeeRecords[${idx}].note = this.value">
@@ -2071,12 +2100,20 @@
         note: '',
         isManual: true
       });
+      window.hasUnsavedPortalData = true;
       document.getElementById('dept-filter').value = 'ALL';
       document.getElementById('check-filter').value = 'ALL';
       renderReviewTable();
     }
 
-    // 시트1 · 2 · 3 산출
+    function deleteManualEmployeeRow(idx) {
+      if (idx >= 0 && idx < employeeRecords.length && employeeRecords[idx].isManual) {
+        employeeRecords.splice(idx, 1);
+        renderReviewTable();
+      }
+    }
+
+    // 시트1 · 2 · 3 산출 및 사전 검증
     function sortEmployeesByRank(list) {
       return [...list].sort((a, b) => {
         const oa = RANK_SORT_ORDER[a.displayRank] !== undefined ? RANK_SORT_ORDER[a.displayRank] : 99;
@@ -2131,6 +2168,7 @@
       renderSheet1Preview();
       renderSheet2Preview();
       renderSheet3Preview();
+      renderValidationWarnings();
     }
 
     function setSelectedOutputGroup(groupVal) {
@@ -2163,6 +2201,37 @@
       renderSheet1Preview();
       renderSheet2Preview();
       renderSheet3Preview();
+      renderValidationWarnings();
+    }
+
+    function renderValidationWarnings() {
+      const box = document.getElementById('validation-warn-box');
+      if (!box) return;
+
+      const targetList = finalSheet1List || [];
+      const missingBankOrAcct = targetList.filter(e => !String(e.bank || '').trim() || !String(e.account || '').trim());
+      const missingId = targetList.filter(e => !String(e.empId || '').trim());
+      const zeroHours = targetList.filter(e => Number(e.netActualHours) === 0);
+
+      const warnings = [];
+      if (missingBankOrAcct.length > 0) {
+        warnings.push(`• <strong>은행 또는 계좌번호 누락 (${missingBankOrAcct.length}명):</strong> ${missingBankOrAcct.map(e => escapeHtml(e.name)).join(', ')}`);
+      }
+      if (missingId.length > 0) {
+        warnings.push(`• <strong>고유식별번호 공란 (${missingId.length}명):</strong> ${missingId.map(e => escapeHtml(e.name)).join(', ')}`);
+      }
+      if (zeroHours.length > 0) {
+        warnings.push(`• <strong>실적시간 0시간 포함 대상 (${zeroHours.length}명):</strong> ${zeroHours.map(e => escapeHtml(e.name)).join(', ')} (기본시간만 지급되는 경우 정상)`);
+      }
+
+      if (warnings.length === 0) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+
+      box.style.display = 'block';
+      box.innerHTML = `<div style="font-weight:800; margin-bottom:4px;">⚠️ 산출 전 확인 사항 (복사 및 다운로드는 정상 진행됩니다)</div>` + warnings.join('<br>');
     }
 
     function switchSheetTab(tabKey) {
@@ -2183,7 +2252,7 @@
         <tr>
           <td style="text-align:center; color:#64748b;">${i + 4}행</td>
           <td class="col-highlight">${escapeHtml(e.name)}</td>
-          <td class="col-highlight">${escapeHtml(e.empId)}</td>
+          <td class="col-highlight sensitive-field">${escapeHtml(e.empId)}</td>
           <td class="col-highlight" style="text-align:center;">${e.shortageDays > 0 ? e.shortageDays : ''}</td>
           <td class="col-muted" style="text-align:center;">10</td>
           <td class="col-highlight" style="text-align:right; color:#1d4ed8;">${e.netActualHours}</td>
@@ -2209,7 +2278,7 @@
             <td class="col-highlight" style="text-align:right;">${rate}</td>
             <td class="col-highlight" style="text-align:right; color:#1d4ed8;">${e.netActualHours}</td>
             <td class="col-highlight">${escapeHtml(e.bank)}</td>
-            <td class="col-highlight">${escapeHtml(e.account)}</td>
+            <td class="col-highlight sensitive-field">${escapeHtml(e.account)}</td>
             <td class="col-highlight">${escapeHtml(e.note)}</td>
           </tr>
         `;
@@ -2235,7 +2304,7 @@
             <td class="col-muted" style="text-align:center;">10</td>
             <td class="col-highlight" style="text-align:right; color:#1d4ed8;">${e.netActualHours}</td>
             <td class="col-highlight">${escapeHtml(e.bank)}</td>
-            <td class="col-highlight">${escapeHtml(e.account)}</td>
+            <td class="col-highlight sensitive-field">${escapeHtml(e.account)}</td>
             <td class="col-highlight">${escapeHtml(e.note)}</td>
           </tr>
         `;
