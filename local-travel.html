@@ -6,8 +6,31 @@
   <title>출장여비 - 서무업무 지원 포털</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
   <link rel="stylesheet" href="style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <script defer src="common.js"></script>
   <style>
+    .badge-ok {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: #dcfce7;
+      color: #166534;
+    }
+    .badge-cap {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .row-excluded {
+      opacity: 0.45;
+      background: #f8fafc;
+    }
     .summary-strip {
       display: flex;
       justify-content: space-between;
@@ -19,21 +42,6 @@
       padding: 10px 14px;
       margin: 14px 0;
       font-size: 0.9rem;
-    }
-    .badge-type {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 4px;
-      font-size: 0.78rem;
-      font-weight: 700;
-    }
-    .badge-local {
-      background: #dbeafe;
-      color: #1e40af;
-    }
-    .badge-out {
-      background: #fef3c7;
-      color: #92400e;
     }
   </style>
 </head>
@@ -53,303 +61,864 @@
 
   <main class="container">
     <section class="page-title-box">
-      <h2>🚗 출장여비 계산 및 결재완료 내역 생성</h2>
-      <p>먼저 출장여비를 계산해 목록에 추가한 뒤, 아래에서 결재완료 정산 내역 문구를 한 번에 생성하세요.</p>
+      <h2>🚗 출장여비 정산 및 계산 (관내 · 관외)</h2>
+      <p>관내·관외 <strong>결재완료 엑셀 파일</strong>과 <strong>직원 계좌 마스터</strong>를 취합해 e호조 서식(<code>TravalBackForm</code> · <code>CustForm</code>)과 결재 문구를 생성합니다.</p>
     </section>
 
-    <!-- 1. 출장여비 계산기 (상단 배치) -->
-    <section class="card">
-      <div class="card-header">
-        <h3>1. 출장여비 계산기</h3>
-        <span style="font-size:0.84rem; color:var(--text-muted);">관내(4시간 미만 1만 원 / 이상 2만 원) · 관외(일비·식비·숙박비·운임)</span>
-      </div>
+    <div class="sub-tabs">
+      <button type="button" class="sub-tab-btn active" id="tab-local-btn" onclick="switchTravelMode('local')">
+        1. 관내출장 여비정산 (결재완료 파일 취합)
+      </button>
+      <button type="button" class="sub-tab-btn" id="tab-outside-btn" onclick="switchTravelMode('outside')">
+        2. 관외출장 여비계산기 & 결재완료 정산
+      </button>
+    </div>
 
-      <div class="form-grid">
-        <div class="form-group">
-          <label for="travel-type">출장 구분</label>
-          <select id="travel-type" onchange="toggleTravelTypeFields()">
-            <option value="LOCAL_UNDER4">관내 출장 (4시간 미만 · 10,000원)</option>
-            <option value="LOCAL_OVER4">관내 출장 (4시간 이상 · 20,000원)</option>
-            <option value="OUTSIDE">관외 출장 (일비·식비·숙박비·운임)</option>
-          </select>
+    <!-- ============================================================ -->
+    <!-- 탭 1: 관내출장 여비정산 (결재완료 파일 업로드 -> 병합 -> e호조 서식) -->
+    <!-- ============================================================ -->
+    <div id="panel-local-travel">
+      <section class="card">
+        <div class="card-header">
+          <h3>1. 근무지내출장 결재완료 파일 및 직원 계좌 마스터 불러오기</h3>
         </div>
-        <div class="form-group">
-          <label for="traveler-name">출장자 성명</label>
-          <input type="text" id="traveler-name" placeholder="예: 홍길동">
-        </div>
-        <div class="form-group">
-          <label for="travel-dest">출장지 및 용무</label>
-          <input type="text" id="travel-dest" placeholder="예: 경기도청(업무협의)">
-        </div>
-        <div class="form-group">
-          <label for="travel-date">출장 일시(기간)</label>
-          <input type="text" id="travel-date" placeholder="예: 2026. 12. 9.(수) 14:00~17:00">
-        </div>
-      </div>
 
-      <!-- 관내 전용 옵션 -->
-      <div id="local-options-box" class="form-grid" style="margin-top:12px;">
-        <div class="form-group">
-          <label for="local-vehicle">공용차량 이용 여부 (관내 1만 원 감액)</label>
-          <select id="local-vehicle">
-            <option value="NO">미이용 (감액 없음)</option>
-            <option value="YES">공용차량 이용 (-10,000원)</option>
-          </select>
-        </div>
-      </div>
+        <div class="upload-grid">
+          <div id="local-raw-box" class="upload-box">
+            <h4>📂 ① 근무지내출장여비정산신청 파일 (.xls / .xlsx)</h4>
+            <p>인사랑에서 내려받은 <code>근무지내출장여비정산신청</code> 파일을 선택하거나 <strong>이 점선 박스 위로 끌어다 놓으세요.</strong> (결재완료 건만 자동 추출)</p>
+            <input type="file" id="local-raw-input" class="visually-hidden-file" accept=".xls,.xlsx">
+            <label for="local-raw-input" class="file-label-btn file-label-primary">
+              📂 관내출장 정산파일 선택
+            </label>
+            <div id="local-raw-status" style="display:none;" class="status-pill"></div>
+          </div>
 
-      <!-- 관외 전용 옵션 -->
-      <div id="outside-options-box" class="form-grid" style="margin-top:12px; display:none;">
-        <div class="form-group">
-          <label for="out-days">출장 일수 (일)</label>
-          <input type="number" id="out-days" value="1" min="1">
+          <div id="local-master-box" class="upload-box">
+            <h4>📒 ② 직원 계좌 마스터 파일 (.xlsx)</h4>
+            <p>은행·계좌번호 자동 매칭을 위해 <code>직원계좌_마스터</code> 또는 기존 인사랑 파일을 올려주세요. (관외 정산과 자동 공유)</p>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <input type="file" id="travel-master-input" class="visually-hidden-file" accept=".xls,.xlsx">
+              <label for="travel-master-input" class="file-label-btn file-label-secondary">
+                📂 계좌 마스터 불러오기
+              </label>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="downloadTravelMasterSample()">
+                📄 마스터 양식 받기
+              </button>
+            </div>
+            <div id="local-master-status" style="display:none;" class="status-pill"></div>
+          </div>
         </div>
-        <div class="form-group">
-          <label for="out-nights">숙박 일수 (박)</label>
-          <input type="number" id="out-nights" value="0" min="0">
-        </div>
-        <div class="form-group">
-          <label for="out-vehicle">공용차량 이용 (일비 50% 감액)</label>
-          <select id="out-vehicle">
-            <option value="NO">미이용 (일비 25,000원/일)</option>
-            <option value="YES">이용 (일비 12,500원/일)</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="out-meal-deduct">식비 감액 끼수 (1끼당 8,330원)</label>
-          <input type="number" id="out-meal-deduct" value="0" min="0">
-        </div>
-        <div class="form-group">
-          <label for="out-lodging-fee">숙박비 실비 (원)</label>
-          <input type="number" id="out-lodging-fee" value="0" min="0" step="100">
-        </div>
-        <div class="form-group">
-          <label for="out-fare-fee">운임 실비 (원)</label>
-          <input type="number" id="out-fare-fee" value="0" min="0" step="100">
-        </div>
-      </div>
+      </section>
 
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
-        <button type="button" class="btn btn-secondary btn-sm" onclick="clearTravelItems()">목록 초기화</button>
-        <button type="button" class="btn btn-primary" onclick="addTravelItem()">+ 계산 내역에 추가</button>
-      </div>
-
-      <div class="summary-strip">
-        <span>총 <strong id="travel-total-count">0</strong>건</span>
-        <span>합계 지급액: <strong id="travel-total-amount" style="color:var(--primary); font-size:1.05rem;">0원</strong></span>
-      </div>
-
-      <div style="overflow-x:auto;">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th style="width:52px;" class="text-center">연번</th>
-              <th style="width:84px;">구분</th>
-              <th>성명</th>
-              <th>출장지 및 용무</th>
-              <th>출장 일시(기간)</th>
-              <th>산출 내역</th>
-              <th class="text-right">지급액</th>
-              <th style="width:64px;" class="text-center">삭제</th>
-            </tr>
-          </thead>
-          <tbody id="travel-list-tbody">
-            <tr>
-              <td colspan="8" class="text-center" style="color:var(--text-muted); padding:20px;">
-                위 입력칸에서 출장 정보를 입력하고 <strong>[+ 계산 내역에 추가]</strong>를 눌러주세요.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- 2. 결재완료 내역 생성 (하단 배치) -->
-    <section class="card">
-      <div class="card-header">
-        <h3>2. 결재완료 내역 및 지출 품의 문구 생성</h3>
-        <button type="button" class="btn btn-primary btn-sm" onclick="generateApprovalText()">🔄 계산 내역 반영해 문구 갱신</button>
-      </div>
-
-      <div class="form-grid" style="margin-bottom:14px;">
-        <div class="form-group">
-          <label for="doc-dept">부서명</label>
-          <input type="text" id="doc-dept" value="의사담당관">
+      <section id="local-review-section" class="card" style="display:none;">
+        <div class="card-header">
+          <h3>2. 결재완료 건 검토 · 동일자 2만 원 상한 보정 · 계좌 확인</h3>
+          <span id="local-filter-summary" style="font-size:0.86rem; font-weight:700; color:var(--primary);"></span>
         </div>
-        <div class="form-group">
-          <label for="doc-title">결재 문서 제목(건명)</label>
-          <input type="text" id="doc-title" placeholder="예: 2026년 12월 관내·관외 출장여비 지급">
-        </div>
-        <div class="form-group">
-          <label for="doc-budget">예산 과목(비고)</label>
-          <input type="text" id="doc-budget" placeholder="예: 국내여비">
-        </div>
-      </div>
 
-      <div class="copy-action-bar">
-        <span style="font-size:0.88rem; color:#1e3a8a;">
-          <strong>생성된 결재완료 정산 문구:</strong> 복사 버튼을 눌러 온나라/새올 기안 본문이나 정산 내역란에 붙여넣으세요.
-        </span>
-        <button type="button" class="btn btn-primary btn-sm" onclick="copyApprovalText(this)">📋 결재완료 내역 복사</button>
-      </div>
+        <div style="font-size:0.85rem; color:#475569; margin-bottom:12px;">
+          💡 <strong>자동 보정 규칙:</strong> 결재상태가 <code>결재완료</code>(또는 <code>완결</code>)인 건만 불러오며, 동일인이 <strong>같은 날짜에 2회 이상</strong> 관내출장을 다녀온 경우 일일 상한 <strong>20,000원</strong>으로 자동 보정됩니다.
+        </div>
 
-      <div id="approval-output-box" class="result-box">출장 내역을 추가하면 결재완료 정산 내역 문구가 자동으로 생성됩니다.</div>
-    </section>
+        <div style="overflow-x:auto; max-height:460px;">
+          <table class="data-table edit-table">
+            <thead>
+              <tr>
+                <th style="width:42px;" class="text-center">포함</th>
+                <th style="width:84px;">결재상태</th>
+                <th style="min-width:80px;">출장자</th>
+                <th style="min-width:110px;">출장일자</th>
+                <th style="min-width:120px;">출장시간</th>
+                <th style="min-width:150px;">출장지·용무</th>
+                <th style="width:92px;">공용차량</th>
+                <th style="width:105px;" class="text-right">정산금액(원)</th>
+                <th style="min-width:85px;">은행</th>
+                <th style="min-width:155px;">계좌번호</th>
+                <th style="min-width:140px;">보정·비고</th>
+              </tr>
+            </thead>
+            <tbody id="local-review-tbody"></tbody>
+          </table>
+        </div>
+
+        <div style="display:flex; justify-content:center; margin-top:18px;">
+          <button type="button" class="btn btn-primary" style="padding:11px 26px; font-size:0.96rem;" onclick="buildLocalMergedOutputs()">
+            ✅ 출장자별 병합 및 e호조 서식 · 결재문구 생성
+          </button>
+        </div>
+      </section>
+
+      <section id="local-output-section" class="card" style="display:none;">
+        <div class="card-header">
+          <h3>3. 출장자별 병합 내역 및 e호조 업로드 파일 · 결재 문구</h3>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="downloadTravelEhojoFiles('LOCAL')">
+              📥 e호조 서식 일괄 받기 (TravalBackForm · CustForm)
+            </button>
+          </div>
+        </div>
+
+        <div class="summary-strip">
+          <span>지급 대상: <strong id="local-merged-people">0</strong>명 (총 <strong id="local-merged-trips">0</strong>건)</span>
+          <span>총 지급액: <strong id="local-merged-sum" style="color:var(--primary); font-size:1.05rem;">0원</strong></span>
+        </div>
+
+        <div style="overflow-x:auto; margin-bottom:18px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:52px;" class="text-center">연번</th>
+                <th>출장자</th>
+                <th>출장건수</th>
+                <th>병합 출장내역 (일자·용무)</th>
+                <th>은행</th>
+                <th>계좌번호</th>
+                <th class="text-right">합계 지급액</th>
+              </tr>
+            </thead>
+            <tbody id="local-merged-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="copy-action-bar">
+          <span style="font-size:0.88rem; color:#1e3a8a;">
+            <strong>결재완료 관내출장 여비 정산 문구:</strong> 복사 버튼을 눌러 기안 본문에 붙여넣으세요.
+          </span>
+          <button type="button" class="btn btn-primary btn-sm" onclick="copyTextFromEl('local-approval-text', this)">
+            📋 결재완료 내역 문구 복사
+          </button>
+        </div>
+        <div id="local-approval-text" class="result-box"></div>
+      </section>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- 탭 2: 관외출장 (① 계산기 먼저 -> ② 결재완료 파일 취합 순서!) -->
+    <!-- ============================================================ -->
+    <div id="panel-outside-travel" style="display:none;">
+      <!-- ① 관외출장 사전 여비 계산기 (먼저 배치!) -->
+      <section class="card">
+        <div class="card-header">
+          <h3>1. 관외출장 여비 계산기 (사전 산출)</h3>
+          <span style="font-size:0.84rem; color:var(--text-muted);">일비 25,000원(공용차량 50% 감액) · 식비 25,000원(1끼 8,330원 감액) · 숙박비·운임 실비</span>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="calc-out-name">출장자 성명</label>
+            <input type="text" id="calc-out-name" placeholder="예: 홍길동">
+          </div>
+          <div class="form-group">
+            <label for="calc-out-dest">출장지 및 용무</label>
+            <input type="text" id="calc-out-dest" placeholder="예: 세종시(국회업무협의)">
+          </div>
+          <div class="form-group">
+            <label for="calc-out-period">출장 기간</label>
+            <input type="text" id="calc-out-period" placeholder="예: 2026. 12. 10.~12. 11.(1박 2일)">
+          </div>
+          <div class="form-group">
+            <label for="calc-out-days">출장 일수 (일)</label>
+            <input type="number" id="calc-out-days" value="1" min="1">
+          </div>
+          <div class="form-group">
+            <label for="calc-out-nights">숙박 일수 (박)</label>
+            <input type="number" id="calc-out-nights" value="0" min="0">
+          </div>
+          <div class="form-group">
+            <label for="calc-out-car">공용차량 이용 여부</label>
+            <select id="calc-out-car">
+              <option value="NO">미이용 (일비 25,000원/일)</option>
+              <option value="YES">이용 (일비 12,500원/일 · 50% 감액)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="calc-out-meal-ded">식비 감액 끼수 (1끼 8,330원)</label>
+            <input type="number" id="calc-out-meal-ded" value="0" min="0">
+          </div>
+          <div class="form-group">
+            <label for="calc-out-lodging">숙박비 실비 (원)</label>
+            <input type="number" id="calc-out-lodging" value="0" min="0" step="100">
+          </div>
+          <div class="form-group">
+            <label for="calc-out-fare">운임 실비 (원)</label>
+            <input type="number" id="calc-out-fare" value="0" min="0" step="100">
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="clearOutsideCalc()">목록 비우기</button>
+          <button type="button" class="btn btn-primary" onclick="addOutsideCalcItem()">+ 계산 목록에 추가</button>
+        </div>
+
+        <div id="outside-calc-result-area" style="display:none; margin-top:16px;">
+          <div style="overflow-x:auto; margin-bottom:12px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>출장자</th>
+                  <th>출장지·용무</th>
+                  <th>기간</th>
+                  <th class="text-right">일비</th>
+                  <th class="text-right">식비</th>
+                  <th class="text-right">숙박비</th>
+                  <th class="text-right">운임</th>
+                  <th class="text-right">합계</th>
+                  <th class="text-center">삭제</th>
+                </tr>
+              </thead>
+              <tbody id="outside-calc-tbody"></tbody>
+            </table>
+          </div>
+          <div class="copy-action-bar">
+            <span style="font-size:0.88rem; color:#1e3a8a;"><strong>관외출장 여비 산출 내역 문구:</strong></span>
+            <button type="button" class="btn btn-primary btn-sm" onclick="copyTextFromEl('outside-calc-text', this)">📋 산출 내역 문구 복사</button>
+          </div>
+          <div id="outside-calc-text" class="result-box"></div>
+        </div>
+      </section>
+
+      <!-- ② 관외출장 결재완료 파일 취합 및 e호조 서식 생성 (다음 배치!) -->
+      <section class="card">
+        <div class="card-header">
+          <h3>2. 관외출장 결재완료 파일 취합 및 e호조 서식 생성</h3>
+        </div>
+
+        <div class="upload-grid">
+          <div id="out-raw-box" class="upload-box">
+            <h4>📂 ① 관외출장여비정산신청 파일 (.xls / .xlsx)</h4>
+            <p>인사랑에서 내려받은 <code>관외출장여비정산신청</code> 파일을 선택하거나 <strong>이 점선 박스 위로 끌어다 놓으세요.</strong></p>
+            <input type="file" id="out-raw-input" class="visually-hidden-file" accept=".xls,.xlsx">
+            <label for="out-raw-input" class="file-label-btn file-label-primary">
+              📂 관외출장 정산파일 선택
+            </label>
+            <div id="out-raw-status" style="display:none;" class="status-pill"></div>
+          </div>
+
+          <div id="out-master-box" class="upload-box">
+            <h4>📒 ② 직원 계좌 마스터 파일 (.xlsx)</h4>
+            <p>관내출장 탭에서 이미 마스터를 올렸다면 자동 연동됩니다. 새로 올리려면 이 박스 위로 끌어다 놓으세요.</p>
+            <input type="file" id="out-master-input" class="visually-hidden-file" accept=".xls,.xlsx">
+            <label for="out-master-input" class="file-label-btn file-label-secondary">
+              📂 계좌 마스터 불러오기
+            </label>
+            <div id="out-master-status" style="display:none;" class="status-pill"></div>
+          </div>
+        </div>
+
+        <div id="out-file-output-area" style="display:none; margin-top:20px;">
+          <div class="summary-strip">
+            <span>결재완료 관외출장: <strong id="out-file-cnt">0</strong>건</span>
+            <span>총 지급액: <strong id="out-file-sum" style="color:var(--primary); font-size:1.05rem;">0원</strong></span>
+            <button type="button" class="btn btn-primary btn-sm" onclick="downloadTravelEhojoFiles('OUTSIDE')">
+              📥 e호조 서식 일괄 받기 (TravalBackForm · CustForm)
+            </button>
+          </div>
+
+          <div style="overflow-x:auto; margin-bottom:16px;">
+            <table class="data-table edit-table">
+              <thead>
+                <tr>
+                  <th style="width:42px;" class="text-center">포함</th>
+                  <th>출장자</th>
+                  <th>출장기간</th>
+                  <th>출장지·용무</th>
+                  <th class="text-right">정산지급액</th>
+                  <th>은행</th>
+                  <th>계좌번호</th>
+                </tr>
+              </thead>
+              <tbody id="out-file-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="copy-action-bar">
+            <span style="font-size:0.88rem; color:#1e3a8a;"><strong>결재완료 관외출장 정산 문구:</strong></span>
+            <button type="button" class="btn btn-primary btn-sm" onclick="copyTextFromEl('out-file-approval-text', this)">📋 결재완료 내역 복사</button>
+          </div>
+          <div id="out-file-approval-text" class="result-box"></div>
+        </div>
+      </section>
+    </div>
   </main>
 
   <script>
-    let travelItems = [];
+    let travelMasterMap = new Map();
+    let localRawRecords = [];
+    let localMergedList = [];
+    let outsideCalcList = [];
+    let outsideFileRecords = [];
 
-    function toggleTravelTypeFields() {
-      const t = document.getElementById('travel-type').value;
-      document.getElementById('local-options-box').style.display = t.startsWith('LOCAL') ? 'grid' : 'none';
-      document.getElementById('outside-options-box').style.display = t === 'OUTSIDE' ? 'grid' : 'none';
-    }
+    function initTravelPage() {
+      setupDropZone(document.getElementById('local-raw-box'), handleLocalRawFile);
+      setupDropZone(document.getElementById('local-master-box'), handleTravelMasterFile);
+      setupDropZone(document.getElementById('out-raw-box'), handleOutsideRawFile);
+      setupDropZone(document.getElementById('out-master-box'), handleTravelMasterFile);
 
-    function addTravelItem() {
-      const type = document.getElementById('travel-type').value;
-      const name = document.getElementById('traveler-name').value.trim();
-      const dest = document.getElementById('travel-dest').value.trim();
-      const dateStr = document.getElementById('travel-date').value.trim();
-
-      if (!name) {
-        alert('출장자 성명을 입력해 주세요.');
-        document.getElementById('traveler-name').focus();
-        return;
-      }
-
-      let typeLabel = '관내';
-      let amount = 0;
-      let detail = '';
-
-      if (type === 'LOCAL_UNDER4' || type === 'LOCAL_OVER4') {
-        const base = type === 'LOCAL_UNDER4' ? 10000 : 20000;
-        const usedCar = document.getElementById('local-vehicle').value === 'YES';
-        const deduct = usedCar ? 10000 : 0;
-        amount = Math.max(0, base - deduct);
-        detail = type === 'LOCAL_UNDER4' ? '4시간 미만(10,000원)' : '4시간 이상(20,000원)';
-        if (usedCar) detail += ' · 공용차량 감액(-10,000원)';
-      } else {
-        typeLabel = '관외';
-        const days = Math.max(1, Number(document.getElementById('out-days').value) || 1);
-        const nights = Math.max(0, Number(document.getElementById('out-nights').value) || 0);
-        const usedCar = document.getElementById('out-vehicle').value === 'YES';
-        const mealDeductCnt = Math.max(0, Number(document.getElementById('out-meal-deduct').value) || 0);
-        const lodging = Math.max(0, Number(document.getElementById('out-lodging-fee').value) || 0);
-        const fare = Math.max(0, Number(document.getElementById('out-fare-fee').value) || 0);
-
-        const dailyRate = usedCar ? 12500 : 25000;
-        const dailySum = dailyRate * days;
-        const mealBase = 25000 * days;
-        const mealSum = Math.max(0, mealBase - mealDeductCnt * 8330);
-
-        amount = dailySum + mealSum + lodging + fare;
-        detail = `일비 ${dailySum.toLocaleString()}원 + 식비 ${mealSum.toLocaleString()}원`;
-        if (lodging > 0) detail += ` + 숙박비 ${lodging.toLocaleString()}원`;
-        if (fare > 0) detail += ` + 운임 ${fare.toLocaleString()}원`;
-        detail += ` (${nights}박 ${days}일)`;
-      }
-
-      travelItems.push({
-        typeLabel,
-        name,
-        dest: dest || '-',
-        dateStr: dateStr || '-',
-        detail,
-        amount
+      document.getElementById('local-raw-input').addEventListener('change', function() {
+        if (this.files[0]) { handleLocalRawFile(this.files[0]); this.value = ''; }
       });
-
-      document.getElementById('traveler-name').value = '';
-      renderTravelTable();
-      generateApprovalText();
+      document.getElementById('travel-master-input').addEventListener('change', function() {
+        if (this.files[0]) { handleTravelMasterFile(this.files[0]); this.value = ''; }
+      });
+      document.getElementById('out-raw-input').addEventListener('change', function() {
+        if (this.files[0]) { handleOutsideRawFile(this.files[0]); this.value = ''; }
+      });
+      document.getElementById('out-master-input').addEventListener('change', function() {
+        if (this.files[0]) { handleTravelMasterFile(this.files[0]); this.value = ''; }
+      });
     }
 
-    function removeTravelItem(idx) {
-      travelItems.splice(idx, 1);
-      renderTravelTable();
-      generateApprovalText();
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initTravelPage);
+    } else {
+      initTravelPage();
     }
 
-    function clearTravelItems() {
-      travelItems = [];
-      renderTravelTable();
-      generateApprovalText();
+    function switchTravelMode(mode) {
+      const isLocal = mode === 'local';
+      document.getElementById('panel-local-travel').style.display = isLocal ? 'block' : 'none';
+      document.getElementById('panel-outside-travel').style.display = isLocal ? 'none' : 'block';
+      document.getElementById('tab-local-btn').classList.toggle('active', isLocal);
+      document.getElementById('tab-outside-btn').classList.toggle('active', !isLocal);
     }
 
-    function renderTravelTable() {
-      const tbody = document.getElementById('travel-list-tbody');
-      const totalAmount = travelItems.reduce((sum, x) => sum + x.amount, 0);
+    function setupDropZone(boxEl, callback) {
+      if (!boxEl) return;
+      ['dragenter', 'dragover'].forEach(ev => {
+        boxEl.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); boxEl.classList.add('dragover'); });
+      });
+      ['dragleave', 'drop'].forEach(ev => {
+        boxEl.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); boxEl.classList.remove('dragover'); });
+      });
+      boxEl.addEventListener(ev => {}, false);
+      boxEl.addEventListener('drop', e => {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          callback(e.dataTransfer.files[0]);
+        }
+      });
+    }
 
-      document.getElementById('travel-total-count').textContent = travelItems.length;
-      document.getElementById('travel-total-amount').textContent = `${totalAmount.toLocaleString()}원`;
+    function showStatus(elId, msg, isErr) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.style.display = 'inline-block';
+      el.className = isErr ? 'status-pill error' : 'status-pill';
+      el.textContent = msg;
+    }
 
-      if (travelItems.length === 0) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="8" class="text-center" style="color:var(--text-muted); padding:20px;">
-              위 입력칸에서 출장 정보를 입력하고 <strong>[+ 계산 내역에 추가]</strong>를 눌러주세요.
-            </td>
-          </tr>
-        `;
-        return;
+    function cleanBank(b) {
+      let s = String(b || '').trim();
+      if (s.includes(':')) s = s.split(':')[1].trim();
+      s = s.replace(/은행$/, '').replace(/뱅크$/, '').trim();
+      if (s === '지역 농축협' || s === '농축협') s = '농협';
+      return s;
+    }
+
+    // 내장 BIFF8(.xls) + XLSX 겸용 파서
+    function parseExcelBuffer(buf) {
+      const u8 = new Uint8Array(buf);
+      if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.read(u8, { type: 'array' });
+        const out = {};
+        wb.SheetNames.forEach(sn => {
+          out[sn] = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '' });
+        });
+        return out;
       }
+      throw new Error('엑셀 파서(XLSX)가 로드되지 않았습니다. 인터넷 연결을 확인해 주세요.');
+    }
 
-      tbody.innerHTML = travelItems.map((item, idx) => `
-        <tr>
-          <td class="text-center">${idx + 1}</td>
-          <td>
-            <span class="badge-type ${item.typeLabel === '관내' ? 'badge-local' : 'badge-out'}">${item.typeLabel}</span>
-          </td>
-          <td><strong>${escapeHtml(item.name)}</strong></td>
-          <td>${escapeHtml(item.dest)}</td>
-          <td>${escapeHtml(item.dateStr)}</td>
-          <td style="font-size:0.83rem; color:var(--text-muted);">${escapeHtml(item.detail)}</td>
-          <td class="text-right"><strong>${item.amount.toLocaleString()}원</strong></td>
+    // 마스터 파일 처리
+    function handleTravelMasterFile(file) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const sheets = parseExcelBuffer(e.target.result);
+          const names = Object.keys(sheets);
+          let count = 0;
+
+          if (names.includes('Sheet1') && names.some(n => n.includes('지급내역'))) {
+            names.filter(n => n.includes('지급내역') || n.includes('임기제')).forEach(sn => {
+              const rows = sheets[sn] || [];
+              for (let r = 3; r < rows.length; r++) {
+                const nm = String(rows[r][2] || '').trim();
+                const bank = cleanBank(rows[r][11]);
+                const acct = String(rows[r][12] || '').trim();
+                if (nm && nm !== '계') {
+                  travelMasterMap.set(nm, { bank, account: acct });
+                  count++;
+                }
+              }
+            });
+          } else {
+            const sn = names.find(n => n.includes('마스터') || n.includes('계좌')) || names[0];
+            const rows = sheets[sn] || [];
+            let hIdx = rows.findIndex(r => Array.isArray(r) && r.some(c => ['성명', '출장자명', '이름'].includes(String(c || '').trim())));
+            if (hIdx === -1) hIdx = 0;
+            const headers = rows[hIdx].map(h => String(h || '').trim());
+            const iName = headers.findIndex(h => ['성명', '출장자명', '이름'].includes(h));
+            const iBank = headers.findIndex(h => ['은행', '은행명'].includes(h));
+            const iAcct = headers.findIndex(h => ['계좌번호', '계좌'].includes(h));
+
+            if (iName === -1) throw new Error('마스터 파일에서 [성명] 열을 찾지 못했습니다.');
+            for (let r = hIdx + 1; r < rows.length; r++) {
+              const nm = String(rows[r][iName] || '').trim();
+              if (!nm) continue;
+              const bank = iBank !== -1 ? cleanBank(rows[r][iBank]) : '';
+              const acct = iAcct !== -1 ? String(rows[r][iAcct] || '').trim() : '';
+              travelMasterMap.set(nm, { bank, account: acct });
+              count++;
+            }
+          }
+
+          // 기존 로드된 내역에 계좌 반영
+          localRawRecords.forEach(item => {
+            const m = travelMasterMap.get(item.name);
+            if (m) {
+              if (!item.bank) item.bank = m.bank;
+              if (!item.account) item.account = m.account;
+            }
+          });
+          outsideFileRecords.forEach(item => {
+            const m = travelMasterMap.get(item.name);
+            if (m) {
+              if (!item.bank) item.bank = m.bank;
+              if (!item.account) item.account = m.account;
+            }
+          });
+
+          if (localRawRecords.length > 0) renderLocalReviewTable();
+          if (outsideFileRecords.length > 0) renderOutsideFileTable();
+
+          document.getElementById('local-master-box').classList.add('loaded');
+          document.getElementById('out-master-box').classList.add('loaded');
+          const msg = `✅ 직원 계좌 마스터 ${count}명 연동 완료`;
+          showStatus('local-master-status', msg, false);
+          showStatus('out-master-status', msg, false);
+        } catch (err) {
+          showStatus('local-master-status', '❌ ' + err.message, true);
+          showStatus('out-master-status', '❌ ' + err.message, true);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function downloadTravelMasterSample() {
+      if (typeof XLSX === 'undefined') return;
+      const aoa = [
+        ['성명', '고유식별번호', '직급', '은행', '계좌번호', '정산대상'],
+        ['홍길동', 'A1234567', '7급', '농협', '302-0000-0000-00', '포함']
+      ];
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      XLSX.utils.book_append_sheet(wb, ws, '직원계좌마스터');
+      XLSX.writeFile(wb, '직원계좌_마스터양식.xlsx');
+    }
+
+    // ============================================================
+    // 관내출장 결재완료 파일 파싱 및 동일자 2만 원 상한 보정
+    // ============================================================
+    function handleLocalRawFile(file) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const sheets = parseExcelBuffer(e.target.result);
+          const sn = Object.keys(sheets)[0];
+          const rows = sheets[sn] || [];
+
+          const hIdx = rows.findIndex(r => Array.isArray(r) && r.some(c => String(c || '').includes('출장자') || String(c || '').trim() === '성명'));
+          if (hIdx === -1) throw new Error('엑셀에서 [출장자] 또는 [성명] 헤더를 찾지 못했습니다.');
+
+          const headers = rows[hIdx].map(h => String(h || '').replace(/\s+/g, '').trim());
+          const findCol = keys => headers.findIndex(h => keys.some(k => h.includes(k)));
+
+          const iStatus = findCol(['결재상태', '진행상태', '상태']);
+          const iName = findCol(['출장자', '성명']);
+          const iDate = findCol(['출장일자', '출장일', '시작일']);
+          const iTime = findCol(['출장시간', '시간']);
+          const iDest = findCol(['출장지', '방문지']);
+          const iPurpose = findCol(['출장목적', '용무', '목적']);
+          const iCar = findCol(['공용차량', '차량']);
+          const iAmt = findCol(['지급액', '정산금액', '여비', '금액']);
+          const iBank = findCol(['은행']);
+          const iAcct = findCol(['계좌']);
+
+          let totalRows = 0;
+          let skippedUnapproved = 0;
+          const extracted = [];
+
+          for (let r = hIdx + 1; r < rows.length; r++) {
+            const row = rows[r];
+            if (!Array.isArray(row)) continue;
+            const rawName = String(row[iName] || '').trim();
+            if (!rawName || rawName === '계' || rawName === '합계') continue;
+            totalRows++;
+
+            const statusStr = iStatus !== -1 ? String(row[iStatus] || '').trim() : '결재완료';
+            if (iStatus !== -1 && !statusStr.includes('완료') && !statusStr.includes('완결')) {
+              skippedUnapproved++;
+              continue;
+            }
+
+            const name = rawName.replace(/\([^)]*\)/g, '').trim();
+            const dateStr = iDate !== -1 ? String(row[iDate] || '').trim().slice(0, 10) : '';
+            const timeStr = iTime !== -1 ? String(row[iTime] || '').trim() : '';
+            const dest = iDest !== -1 ? String(row[iDest] || '').trim() : '';
+            const purpose = iPurpose !== -1 ? String(row[iPurpose] || '').trim() : '';
+            const carRaw = iCar !== -1 ? String(row[iCar] || '').trim() : '';
+            const usedCar = carRaw === 'Y' || carRaw.includes('이용') || carRaw.includes('사용');
+            const rawAmt = iAmt !== -1 ? Number(String(row[iAmt] || '0').replace(/[^0-9.-]/g, '')) : (usedCar ? 10000 : 20000);
+
+            const master = travelMasterMap.get(name) || {};
+            const bank = (iBank !== -1 && row[iBank]) ? cleanBank(row[iBank]) : (master.bank || '');
+            const account = (iAcct !== -1 && row[iAcct]) ? String(row[iAcct]).trim() : (master.account || '');
+
+            extracted.push({
+              included: true,
+              status: statusStr || '결재완료',
+              name,
+              dateStr,
+              timeStr,
+              destPurpose: [dest, purpose].filter(Boolean).join(' - ') || '-',
+              usedCar,
+              amount: isNaN(rawAmt) ? 0 : rawAmt,
+              bank,
+              account,
+              note: ''
+            });
+          }
+
+          if (extracted.length === 0) {
+            throw new Error(`결재완료된 출장 내역이 없습니다. (전체 ${totalRows}건 중 미결재 ${skippedUnapproved}건 제외)`);
+          }
+
+          // 동일자 2회 이상 출장 20,000원 일일 상한 보정
+          const daySumMap = new Map();
+          extracted.forEach(item => {
+            if (!item.dateStr) return;
+            const key = `${item.name}|${item.dateStr}`;
+            const prevSum = daySumMap.get(key) || 0;
+            if (prevSum + item.amount > 20000) {
+              const allowed = Math.max(0, 20000 - prevSum);
+              item.amount = allowed;
+              item.note = '동일자 2만 원 상한 보정';
+            }
+            daySumMap.set(key, prevSum + item.amount);
+          });
+
+          localRawRecords = extracted;
+          document.getElementById('local-raw-box').classList.add('loaded');
+          showStatus('local-raw-status', `✅ 결재완료 ${extracted.length}건 추출 완료 (미결재 ${skippedUnapproved}건 제외)`, false);
+          document.getElementById('local-filter-summary').textContent = `결재완료 ${extracted.length}건 · 미결재 제외 ${skippedUnapproved}건`;
+          document.getElementById('local-review-section').style.display = 'block';
+          renderLocalReviewTable();
+        } catch (err) {
+          showStatus('local-raw-status', '❌ ' + err.message, true);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function renderLocalReviewTable() {
+      const tbody = document.getElementById('local-review-tbody');
+      tbody.innerHTML = localRawRecords.map((item, idx) => `
+        <tr class="${item.included ? '' : 'row-excluded'}">
           <td class="text-center">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="removeTravelItem(${idx})">삭제</button>
+            <input type="checkbox" ${item.included ? 'checked' : ''} onchange="localRawRecords[${idx}].included = this.checked; renderLocalReviewTable();">
           </td>
+          <td><span class="badge-ok">${escapeHtml(item.status)}</span></td>
+          <td><input type="text" value="${escapeHtml(item.name)}" onchange="localRawRecords[${idx}].name = this.value.trim()"></td>
+          <td><input type="text" value="${escapeHtml(item.dateStr)}" onchange="localRawRecords[${idx}].dateStr = this.value.trim()"></td>
+          <td><input type="text" value="${escapeHtml(item.timeStr)}" onchange="localRawRecords[${idx}].timeStr = this.value.trim()"></td>
+          <td><input type="text" value="${escapeHtml(item.destPurpose)}" onchange="localRawRecords[${idx}].destPurpose = this.value.trim()"></td>
+          <td>
+            <select onchange="onLocalCarChange(${idx}, this.value)">
+              <option value="NO" ${!item.usedCar ? 'selected' : ''}>미이용</option>
+              <option value="YES" ${item.usedCar ? 'selected' : ''}>이용</option>
+            </select>
+          </td>
+          <td><input type="number" class="text-right" step="1000" value="${item.amount}" onchange="localRawRecords[${idx}].amount = Number(this.value) || 0"></td>
+          <td><input type="text" value="${escapeHtml(item.bank)}" onchange="localRawRecords[${idx}].bank = cleanBank(this.value)"></td>
+          <td><input type="text" value="${escapeHtml(item.account)}" onchange="localRawRecords[${idx}].account = this.value.trim()"></td>
+          <td>${item.note ? `<span class="badge-cap">${escapeHtml(item.note)}</span>` : ''}</td>
         </tr>
       `).join('');
     }
 
-    function generateApprovalText() {
-      const box = document.getElementById('approval-output-box');
-      if (travelItems.length === 0) {
-        box.textContent = '출장 내역을 추가하면 결재완료 정산 내역 문구가 자동으로 생성됩니다.';
+    function onLocalCarChange(idx, val) {
+      const item = localRawRecords[idx];
+      const wasCar = item.usedCar;
+      item.usedCar = (val === 'YES');
+      if (!wasCar && item.usedCar) item.amount = Math.max(0, item.amount - 10000);
+      if (wasCar && !item.usedCar) item.amount = Math.min(20000, item.amount + 10000);
+      renderLocalReviewTable();
+    }
+
+    function buildLocalMergedOutputs() {
+      const active = localRawRecords.filter(x => x.included && x.name);
+      if (active.length === 0) {
+        alert('정산에 포함할 출장 건이 없습니다.');
         return;
       }
 
-      const dept = document.getElementById('doc-dept').value.trim() || '의사담당관';
-      const title = document.getElementById('doc-title').value.trim() || '출장여비 지급 정산';
-      const budget = document.getElementById('doc-budget').value.trim();
-      const totalAmount = travelItems.reduce((sum, x) => sum + x.amount, 0);
-
-      const lines = [
-        `[결재완료 출장여비 정산 내역]`,
-        `1. 부 서 명 : ${dept}`,
-        `2. 건    명 : ${title}`,
-        `3. 지급총액 : 금${totalAmount.toLocaleString()}원 (${travelItems.length}건)`
-      ];
-      if (budget) {
-        lines.push(`4. 예산과목 : ${budget}`);
-        lines.push(`5. 세부내역 :`);
-      } else {
-        lines.push(`4. 세부내역 :`);
-      }
-
-      travelItems.forEach((item, idx) => {
-        lines.push(`  ${idx + 1}) [${item.typeLabel}] ${item.name} | ${item.dateStr} | ${item.dest} | ${item.detail} → ${item.amount.toLocaleString()}원`);
+      const map = new Map();
+      active.forEach(item => {
+        if (!map.has(item.name)) {
+          map.set(item.name, {
+            name: item.name,
+            count: 0,
+            details: [],
+            bank: item.bank,
+            account: item.account,
+            totalAmount: 0
+          });
+        }
+        const entry = map.get(item.name);
+        entry.count += 1;
+        entry.details.push(`${item.dateStr}(${item.destPurpose})`);
+        if (!entry.bank && item.bank) entry.bank = item.bank;
+        if (!entry.account && item.account) entry.account = item.account;
+        entry.totalAmount += item.amount;
       });
 
-      box.textContent = lines.join('\n');
+      localMergedList = Array.from(map.values());
+      const totalTrips = active.length;
+      const totalSum = localMergedList.reduce((s, x) => s + x.totalAmount, 0);
+
+      document.getElementById('local-merged-people').textContent = localMergedList.length;
+      document.getElementById('local-merged-trips').textContent = totalTrips;
+      document.getElementById('local-merged-sum').textContent = `${totalSum.toLocaleString()}원`;
+
+      document.getElementById('local-merged-tbody').innerHTML = localMergedList.map((m, i) => `
+        <tr>
+          <td class="text-center">${i + 1}</td>
+          <td><strong>${escapeHtml(m.name)}</strong></td>
+          <td>${m.count}건</td>
+          <td style="font-size:0.84rem;">${escapeHtml(m.details.join(', '))}</td>
+          <td>${escapeHtml(m.bank)}</td>
+          <td>${escapeHtml(m.account)}</td>
+          <td class="text-right"><strong>${m.totalAmount.toLocaleString()}원</strong></td>
+        </tr>
+      `).join('');
+
+      const lines = [
+        `[관내출장 여비 정산 내역 (결재완료분)]`,
+        `1. 지급대상 : ${localMergedList.length}명 (총 ${totalTrips}건)`,
+        `2. 지급총액 : 금${totalSum.toLocaleString()}원`,
+        `3. 개인별 정산 내역 :`
+      ];
+      localMergedList.forEach((m, i) => {
+        lines.push(`  ${i + 1}) ${m.name} (${m.count}건) : ${m.totalAmount.toLocaleString()}원 [${m.bank} ${m.account}] - ${m.details.join(', ')}`);
+      });
+      document.getElementById('local-approval-text').textContent = lines.join('\n');
+
+      const outSec = document.getElementById('local-output-section');
+      outSec.style.display = 'block';
+      outSec.scrollIntoView({ behavior: 'smooth' });
     }
 
-    async function copyApprovalText(btnEl) {
-      const text = document.getElementById('approval-output-box').textContent;
+    // ============================================================
+    // 관외출장: ① 사전 여비 계산기 (먼저)
+    // ============================================================
+    function addOutsideCalcItem() {
+      const name = document.getElementById('calc-out-name').value.trim();
+      const dest = document.getElementById('calc-out-dest').value.trim() || '-';
+      const period = document.getElementById('calc-out-period').value.trim() || '-';
+      const days = Math.max(1, Number(document.getElementById('calc-out-days').value) || 1);
+      const nights = Math.max(0, Number(document.getElementById('calc-out-nights').value) || 0);
+      const car = document.getElementById('calc-out-car').value === 'YES';
+      const mealDed = Math.max(0, Number(document.getElementById('calc-out-meal-ded').value) || 0);
+      const lodging = Math.max(0, Number(document.getElementById('calc-out-lodging').value) || 0);
+      const fare = Math.max(0, Number(document.getElementById('calc-out-fare').value) || 0);
+
+      if (!name) {
+        alert('출장자 성명을 입력해 주세요.');
+        return;
+      }
+
+      const daily = (car ? 12500 : 25000) * days;
+      const meal = Math.max(0, 25000 * days - mealDed * 8330);
+      const total = daily + meal + lodging + fare;
+
+      outsideCalcList.push({ name, dest, period, days, nights, daily, meal, lodging, fare, total });
+      document.getElementById('calc-out-name').value = '';
+      renderOutsideCalc();
+    }
+
+    function clearOutsideCalc() {
+      outsideCalcList = [];
+      renderOutsideCalc();
+    }
+
+    function renderOutsideCalc() {
+      const area = document.getElementById('outside-calc-result-area');
+      if (outsideCalcList.length === 0) {
+        area.style.display = 'none';
+        return;
+      }
+      area.style.display = 'block';
+      document.getElementById('outside-calc-tbody').innerHTML = outsideCalcList.map((x, i) => `
+        <tr>
+          <td><strong>${escapeHtml(x.name)}</strong></td>
+          <td>${escapeHtml(x.dest)}</td>
+          <td>${escapeHtml(x.period)}</td>
+          <td class="text-right">${x.daily.toLocaleString()}원</td>
+          <td class="text-right">${x.meal.toLocaleString()}원</td>
+          <td class="text-right">${x.lodging.toLocaleString()}원</td>
+          <td class="text-right">${x.fare.toLocaleString()}원</td>
+          <td class="text-right"><strong>${x.total.toLocaleString()}원</strong></td>
+          <td class="text-center"><button type="button" class="btn btn-secondary btn-sm" onclick="outsideCalcList.splice(${i},1); renderOutsideCalc();">삭제</button></td>
+        </tr>
+      `).join('');
+
+      const sum = outsideCalcList.reduce((s, x) => s + x.total, 0);
+      const lines = [
+        `[관외출장 여비 산출 내역]`,
+        `· 총 지급액 : 금${sum.toLocaleString()}원 (${outsideCalcList.length}명)`
+      ];
+      outsideCalcList.forEach((x, i) => {
+        lines.push(`  ${i + 1}) ${x.name} | ${x.period} | ${x.dest} : ${x.total.toLocaleString()}원 (일비 ${x.daily.toLocaleString()}, 식비 ${x.meal.toLocaleString()}, 숙박비 ${x.lodging.toLocaleString()}, 운임 ${x.fare.toLocaleString()})`);
+      });
+      document.getElementById('outside-calc-text').textContent = lines.join('\n');
+    }
+
+    // ============================================================
+    // 관외출장: ② 결재완료 파일 취합 (다음)
+    // ============================================================
+    function handleOutsideRawFile(file) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const sheets = parseExcelBuffer(e.target.result);
+          const sn = Object.keys(sheets)[0];
+          const rows = sheets[sn] || [];
+          const hIdx = rows.findIndex(r => Array.isArray(r) && r.some(c => String(c || '').includes('출장자') || String(c || '').trim() === '성명'));
+          if (hIdx === -1) throw new Error('엑셀에서 [출장자] 또는 [성명] 열을 찾지 못했습니다.');
+
+          const headers = rows[hIdx].map(h => String(h || '').replace(/\s+/g, '').trim());
+          const findCol = keys => headers.findIndex(h => keys.some(k => h.includes(k)));
+
+          const iStatus = findCol(['결재상태', '진행상태', '상태']);
+          const iName = findCol(['출장자', '성명']);
+          const iPeriod = findCol(['출장기간', '출장일', '시작일']);
+          const iDest = findCol(['출장지', '방문지']);
+          const iPurpose = findCol(['출장목적', '용무']);
+          const iAmt = findCol(['지급액', '정산금액', '여비합계', '금액']);
+          const iBank = findCol(['은행']);
+          const iAcct = findCol(['계좌']);
+
+          const list = [];
+          for (let r = hIdx + 1; r < rows.length; r++) {
+            const row = rows[r];
+            if (!Array.isArray(row)) continue;
+            const rawName = String(row[iName] || '').trim();
+            if (!rawName || rawName === '계' || rawName === '합계') continue;
+            const statusStr = iStatus !== -1 ? String(row[iStatus] || '').trim() : '결재완료';
+            if (iStatus !== -1 && !statusStr.includes('완료') && !statusStr.includes('완결')) continue;
+
+            const name = rawName.replace(/\([^)]*\)/g, '').trim();
+            const period = iPeriod !== -1 ? String(row[iPeriod] || '').trim() : '-';
+            const dest = iDest !== -1 ? String(row[iDest] || '').trim() : '';
+            const purpose = iPurpose !== -1 ? String(row[iPurpose] || '').trim() : '';
+            const amt = iAmt !== -1 ? Number(String(row[iAmt] || '0').replace(/[^0-9.-]/g, '')) : 0;
+            const master = travelMasterMap.get(name) || {};
+
+            list.push({
+              included: true,
+              name,
+              period,
+              destPurpose: [dest, purpose].filter(Boolean).join(' - ') || '-',
+              amount: isNaN(amt) ? 0 : amt,
+              bank: (iBank !== -1 && row[iBank]) ? cleanBank(row[iBank]) : (master.bank || ''),
+              account: (iAcct !== -1 && row[iAcct]) ? String(row[iAcct]).trim() : (master.account || '')
+            });
+          }
+
+          if (list.length === 0) throw new Error('결재완료된 관외출장 내역이 없습니다.');
+          outsideFileRecords = list;
+          document.getElementById('out-raw-box').classList.add('loaded');
+          showStatus('out-raw-status', `✅ 결재완료 관외출장 ${list.length}건 로드 완료`, false);
+          document.getElementById('out-file-output-area').style.display = 'block';
+          renderOutsideFileTable();
+        } catch (err) {
+          showStatus('out-raw-status', '❌ ' + err.message, true);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function renderOutsideFileTable() {
+      const active = outsideFileRecords.filter(x => x.included);
+      const sum = active.reduce((s, x) => s + x.amount, 0);
+      document.getElementById('out-file-cnt').textContent = active.length;
+      document.getElementById('out-file-sum').textContent = `${sum.toLocaleString()}원`;
+
+      document.getElementById('out-file-tbody').innerHTML = outsideFileRecords.map((x, idx) => `
+        <tr class="${x.included ? '' : 'row-excluded'}">
+          <td class="text-center"><input type="checkbox" ${x.included ? 'checked' : ''} onchange="outsideFileRecords[${idx}].included = this.checked; renderOutsideFileTable();"></td>
+          <td><strong>${escapeHtml(x.name)}</strong></td>
+          <td>${escapeHtml(x.period)}</td>
+          <td>${escapeHtml(x.destPurpose)}</td>
+          <td><input type="number" class="text-right" value="${x.amount}" onchange="outsideFileRecords[${idx}].amount = Number(this.value)||0; renderOutsideFileTable();"></td>
+          <td><input type="text" value="${escapeHtml(x.bank)}" onchange="outsideFileRecords[${idx}].bank = cleanBank(this.value)"></td>
+          <td><input type="text" value="${escapeHtml(x.account)}" onchange="outsideFileRecords[${idx}].account = this.value.trim()"></td>
+        </tr>
+      `).join('');
+
+      const lines = [
+        `[관외출장 여비 정산 내역 (결재완료분)]`,
+        `1. 지급건수 : ${active.length}건`,
+        `2. 지급총액 : 금${sum.toLocaleString()}원`,
+        `3. 세부내역 :`
+      ];
+      active.forEach((x, i) => {
+        lines.push(`  ${i + 1}) ${x.name} | ${x.period} | ${x.destPurpose} : ${x.amount.toLocaleString()}원 [${x.bank} ${x.account}]`);
+      });
+      document.getElementById('out-file-approval-text').textContent = lines.join('\n');
+    }
+
+    // ============================================================
+    // e호조 TravalBackForm / CustForm 엑셀 다운로드
+    // ============================================================
+    function downloadTravelEhojoFiles(kind) {
+      if (typeof XLSX === 'undefined') {
+        alert('엑셀 생성 라이브러리가 로드되지 않았습니다.');
+        return;
+      }
+      const rowsData = kind === 'LOCAL'
+        ? localMergedList.map(m => ({ name: m.name, bank: m.bank, account: m.account, amount: m.totalAmount, note: m.details.join(', ') }))
+        : outsideFileRecords.filter(x => x.included).map(x => ({ name: x.name, bank: x.bank, account: x.account, amount: x.amount, note: `${x.period} ${x.destPurpose}` }));
+
+      if (rowsData.length === 0) {
+        alert('다운로드할 정산 대상 내역이 없습니다.');
+        return;
+      }
+
+      const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      const prefix = kind === 'LOCAL' ? '관내출장' : '관외출장';
+
+      // 1) TravalBackForm (여비지급내역)
+      const travalAoa = [['성명', '은행명', '계좌번호', '지급금액', '적요(출장내역)']];
+      rowsData.forEach(r => travalAoa.push([r.name, r.bank, r.account, r.amount, r.note]));
+      const wb1 = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb1, XLSX.utils.aoa_to_sheet(travalAoa), 'TravalBackForm');
+      XLSX.writeFile(wb1, `${prefix}_TravalBackForm_${today}.xlsx`);
+
+      // 2) CustForm (거래처 등록용)
+      const custAoa = [['거래처명(성명)', '은행명', '계좌번호', '예금주']];
+      rowsData.forEach(r => custAoa.push([r.name, r.bank, r.account, r.name]));
+      const wb2 = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb2, XLSX.utils.aoa_to_sheet(custAoa), 'CustForm');
+      XLSX.writeFile(wb2, `${prefix}_CustForm_${today}.xlsx`);
+    }
+
+    async function copyTextFromEl(elId, btnEl) {
+      const text = document.getElementById(elId).textContent;
       try {
         await navigator.clipboard.writeText(text);
         const orig = btnEl.textContent;
-        btnEl.textContent = '✅ 복사 완료!';
+        btnEl.textContent = '✅ 복사됨!';
         setTimeout(() => { btnEl.textContent = orig; }, 1800);
       } catch (e) {
         const ta = document.createElement('textarea');
@@ -358,16 +927,12 @@
         ta.select();
         document.execCommand('copy');
         document.body.removeChild(ta);
-        alert('결재완료 내역 문구가 복사되었습니다.');
+        alert('문구가 클립보드에 복사되었습니다.');
       }
     }
 
     function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
   </script>
 </body>
