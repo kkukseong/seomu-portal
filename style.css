@@ -547,3 +547,136 @@ header {
     padding: 18px 16px;
   }
 }
+/* =========================================================
+   추가 개선 스타일: 좌측 열 고정 · 개인정보 마스킹 · 검증 배너 · 인쇄
+   ========================================================= */
+:root {
+  --name-col-left: 42px;
+}
+
+/* 가로 스크롤 시 체크박스·성명 열 고정 */
+.edit-table th.sticky-col-chk,
+.edit-table td.sticky-col-chk {
+  position: sticky;
+  left: 0;
+  background: #ffffff;
+  z-index: 1;
+}
+
+.edit-table thead th.sticky-col-chk {
+  background: var(--bg-subtle);
+  z-index: 4;
+}
+
+.edit-table th.sticky-col-name,
+.edit-table td.sticky-col-name {
+  position: sticky;
+  left: var(--name-col-left);
+  background: #ffffff;
+  z-index: 1;
+  box-shadow: 2px 0 5px -2px rgba(15, 23, 42, 0.12);
+}
+
+.edit-table thead th.sticky-col-name {
+  background: var(--bg-subtle);
+  z-index: 4;
+}
+
+.edit-table tbody tr:hover td.sticky-col-chk,
+.edit-table tbody tr:hover td.sticky-col-name {
+  background: #f8fafc;
+}
+
+.edit-table tbody tr.row-excluded td.sticky-col-chk,
+.edit-table tbody tr.row-excluded td.sticky-col-name {
+  background: #f8fafc;
+}
+
+/* 수동 추가 행 전용 삭제 버튼 */
+.btn-del-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 3px;
+  padding: 0;
+  border: 1px solid #fca5a5;
+  border-radius: 4px;
+  background: #fef2f2;
+  color: #dc2626;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.btn-del-row:hover {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+/* 사무실 화면 노출 방지용 식별번호·계좌번호 마스킹 */
+.privacy-masked .sensitive-field {
+  filter: blur(4px);
+  transition: filter 0.15s ease;
+}
+
+.privacy-masked .sensitive-field:focus,
+.privacy-masked td:hover .sensitive-field {
+  filter: none;
+}
+
+/* 정산 누락·오류 사전 검증 경고 배너 */
+.validation-warn-box {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-left: 4px solid #f59e0b;
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  font-size: 0.86rem;
+  color: #92400e;
+  line-height: 1.55;
+}
+
+.validation-warn-box strong {
+  color: #78350f;
+}
+
+/* 지출결의 증빙 출력용 인쇄 최적화 */
+@media print {
+  header,
+  .engine-banner,
+  .dispatch-toggle-card,
+  .upload-grid,
+  .rate-panel,
+  .filter-toolbar,
+  .copy-action-bar,
+  .bottom-save-bar,
+  .btn,
+  .btn-del-row,
+  .sheet-tabs {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  .container {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+
+  .card {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+
+  div[style*="overflow-x:auto"] {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
