@@ -4,27 +4,33 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>급량비 - 서무업무 지원 포털</title>
+  <title>급량비 (1단계: 대상자 선정) - 서무업무 지원 포털</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
   <link rel="stylesheet" href="style.css">
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <script defer src="common.js"></script>
   <style>
-    .summary-strip {
+    .step-flow-bar {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
       gap: 10px;
-      background: var(--bg-subtle);
-      border-radius: var(--radius-md);
-      padding: 10px 14px;
-      margin: 14px 0;
-      font-size: 0.9rem;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      font-size: 0.86rem;
     }
-    .row-excluded {
-      opacity: 0.45;
-      background: #f8fafc;
+    .step-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #475569;
+    }
+    .step-chip.active {
+      background: var(--primary);
+      color: #ffffff;
     }
     .badge-day {
       display: inline-block;
@@ -40,6 +46,31 @@
     .badge-holiday {
       background: #fee2e2;
       color: #b91c1c;
+    }
+    .filter-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .next-step-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 18px;
+      padding: 16px 18px;
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      border-radius: var(--radius-md);
+    }
+    .btn-next-big {
+      padding: 11px 22px;
+      font-size: 0.96rem;
+      font-weight: 800;
     }
   </style>
 </head>
@@ -58,22 +89,35 @@
   </header>
 
   <main class="container">
+    <div class="step-flow-bar">
+      <span class="step-chip active">1단계 · 초과근무 내역 기반 지급 대상 산출</span>
+      <span style="color:#94a3b8; font-weight:700;">→</span>
+      <span class="step-chip">2단계 · 장부식당별 비례 배분 및 지급내역서 출력</span>
+    </div>
+
     <section class="page-title-box">
-      <h2>🍱 급량비(매식비) 지급 대상 산출 및 식당별 비례 배분</h2>
-      <p>인사랑 <strong>초과근무 내역</strong>을 올려 지급 대상자를 자동 선정하고, <strong>장부식당 미결제 잔액 기준 비례 배분</strong> 및 e호조 업로드 파일을 생성합니다.</p>
+      <div class="page-title-row">
+        <div>
+          <h2>🍱 급량비(매식비) 지급 대상 산출 · 1단계</h2>
+          <p>인사랑 <strong>초과근무 내역 엑셀</strong>을 올려 지급 대상자를 확정한 뒤, 2단계 식당별 비례 배분 화면으로 연동합니다.</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="goToMealDetailStandalone()">
+          초과근무 파일 없이 2단계 바로 이동 →
+        </button>
+      </div>
     </section>
 
-    <!-- 1. 점선 드래그앤드롭 파일 업로드 영역 (초과근무 탭과 동일한 박스 디자인) -->
+    <!-- 1. 초과근무 내역 파일 업로드 -->
     <section class="card">
       <div class="card-header">
-        <h3>1. 초과근무 내역 및 장부식당 마스터 불러오기</h3>
+        <h3>1. 인사랑 초과근무 내역 불러오기</h3>
       </div>
 
-<div class="upload-grid">
+      <div class="upload-grid">
         <div id="meal-raw-box" class="upload-box">
           <div>
-            <h4>📂 ① 초과근무 내역 엑셀 파일</h4>
-            <p>인사랑 초과근무 관리에서 내려받은 내역 파일을 선택하거나, <strong>이 점선 박스 위로 끌어다 놓으세요.</strong></p>
+            <h4>📂 초과근무 내역 엑셀 파일 (.xls, .xlsx)</h4>
+            <p>인사랑 초과근무 관리에서 내려받은 내역 파일을 선택하거나, <strong>이 점선 박스 위로 끌어다 놓으세요.</strong><br>선정된 내역은 2단계 엑셀 시트2(초과근무목록)에 그대로 자동 반영됩니다.</p>
           </div>
           <div>
             <div class="upload-btn-row">
@@ -85,60 +129,57 @@
             <div id="meal-raw-status" style="display:none;" class="status-pill"></div>
           </div>
         </div>
-
-        <div id="meal-store-box" class="upload-box">
-          <div>
-            <h4>📒 ② 장부식당 마스터 파일</h4>
-            <p>장부식당 마스터 양식을 내려받거나, 기존 장부식당 엑셀 파일을 불러오세요.</p>
-          </div>
-          <div>
-            <div class="upload-btn-row">
-              <button type="button" class="file-label-btn" onclick="downloadStoreMasterSample()">
-                📄 식당 마스터 받기
-              </button>
-              <input type="file" id="meal-store-input" class="visually-hidden-file" accept=".xls,.xlsx">
-              <label for="meal-store-input" class="file-label-btn">
-                📂 식당 마스터 불러오기
-              </label>
-            </div>
-            <div id="meal-store-status" style="display:none;" class="status-pill"></div>
-          </div>
-        </div>
       </div>
     </section>
 
     <!-- 2. 지급 기준 설정 및 대상자 선정 검토 -->
     <section id="meal-review-section" class="card" style="display:none;">
       <div class="card-header">
-        <h3>2. 급량비 지급 대상자 자동 선정 및 예외 보정</h3>
-        <span id="meal-selected-summary" style="font-size:0.88rem; font-weight:700; color:var(--primary);"></span>
+        <h3>2. 급량비 지급 기준 설정 및 대상자 검토</h3>
+        <span id="meal-selected-summary" style="font-size:0.9rem; font-weight:800; color:var(--primary);"></span>
       </div>
 
-      <div class="form-grid" style="margin-bottom:14px;">
+      <div class="form-grid" style="margin-bottom:16px;">
         <div class="form-group">
           <label for="meal-unit-price">1식 급량비 단가 (원)</label>
-          <input type="number" id="meal-unit-price" value="9000" step="500" onchange="recalcMealSelection()">
+          <input type="number" id="meal-unit-price" value="9000" min="1000" step="500" onchange="onCriterionChange()">
         </div>
         <div class="form-group">
           <label for="meal-weekday-min">평일 최소 인정시간 (분)</label>
-          <input type="number" id="meal-weekday-min" value="120" step="10" onchange="recalcMealSelection()">
+          <input type="number" id="meal-weekday-min" value="120" min="0" step="10" onchange="recalcMealSelection()">
         </div>
         <div class="form-group">
           <label for="meal-holiday-min">휴일·토요일 최소 인정시간 (분)</label>
-          <input type="number" id="meal-holiday-min" value="60" step="10" onchange="recalcMealSelection()">
+          <input type="number" id="meal-holiday-min" value="60" min="0" step="10" onchange="recalcMealSelection()">
+        </div>
+        <div class="form-group">
+          <label for="meal-dept-input">대상 부서명</label>
+          <input type="text" id="meal-dept-input" value="의사담당관">
         </div>
       </div>
 
-      <div style="overflow-x:auto; max-height:440px;">
+      <div class="filter-bar">
+        <div class="btn-group">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="setTableFilter('all')">전체 보기</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="setTableFilter('selected')">선정 대상만</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="setTableFilter('excluded')">미달 제외건만</button>
+        </div>
+        <div class="btn-group">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="recalcMealSelection()">🔄 기준시간 재판정</button>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto; max-height:460px;">
         <table class="data-table edit-table">
           <thead>
             <tr>
-              <th style="width:44px;" class="text-center">지급</th>
-              <th style="width:76px;">구분</th>
+              <th style="width:46px;" class="text-center">지급</th>
+              <th style="width:74px;">구분</th>
               <th>근무일자</th>
               <th>성명</th>
+              <th>직급</th>
               <th>부서</th>
-              <th class="text-right">인정시간(분)</th>
+              <th class="text-right">수당시간(분)</th>
               <th class="text-right">지급액(원)</th>
               <th>비고(자동판정)</th>
             </tr>
@@ -146,69 +187,37 @@
           <tbody id="meal-review-tbody"></tbody>
         </table>
       </div>
-    </section>
 
-    <!-- 3. 장부식당별 비례 배분 및 e호조 서식 · 품의 문구 생성 -->
-    <section id="meal-alloc-section" class="card" style="display:none;">
-      <div class="card-header">
-        <h3>3. 장부식당별 미결제 금액 입력 · 비례 배분 및 e호조 서식 출력</h3>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="addRestaurantRow()">+ 식당 추가</button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="downloadMealEhojoExcel()">📥 e호조 지급내역·거래처 받기 (.xlsx)</button>
+      <div class="next-step-bar">
+        <div style="font-size:0.9rem; color:#1e3a8a; line-height:1.5;">
+          <strong>1단계 대상자 선정 완료:</strong> 총 <strong id="next-step-count">0</strong>식 (<strong id="next-step-budget">0</strong>원)이 확정되었습니다.<br>
+          아래 버튼을 누르면 선정 내역이 2단계 장부식당 배분 및 지급내역서 화면으로 자동 전달됩니다.
         </div>
+        <button type="button" class="btn btn-primary btn-next-big" onclick="goToMealDetail()">
+          ➡️ 2단계: 식당별 비례 배분 및 지급내역서 제작
+        </button>
       </div>
-
-      <div class="summary-strip">
-        <span>배분 가능 총 급량비: <strong id="alloc-total-budget" style="color:var(--primary); font-size:1.05rem;">0원</strong> (<strong id="alloc-meal-count">0</strong>식)</span>
-        <span>식당 장부 미결제 합계: <strong id="alloc-unpaid-sum">0원</strong></span>
-        <span>배분 합계: <strong id="alloc-final-sum" style="color:#065f46;">0원</strong></span>
-      </div>
-
-      <div style="overflow-x:auto; margin-bottom:18px;">
-        <table class="data-table edit-table">
-          <thead>
-            <tr>
-              <th style="min-width:130px;">식당 상호</th>
-              <th style="min-width:120px;">사업자번호</th>
-              <th style="min-width:84px;">은행</th>
-              <th style="min-width:160px;">계좌번호</th>
-              <th style="min-width:120px;" class="text-right">현재 장부 미결제액</th>
-              <th style="min-width:120px;" class="text-right">최종 배분 지급액</th>
-              <th style="min-width:120px;" class="text-right">배분 후 잔여장부</th>
-              <th style="width:60px;" class="text-center">삭제</th>
-            </tr>
-          </thead>
-          <tbody id="meal-store-tbody"></tbody>
-        </table>
-      </div>
-
-      <div class="copy-action-bar">
-        <span style="font-size:0.88rem; color:#1e3a8a;">
-          <strong>급량비 지출품의 및 정산 보고 문구:</strong> 복사 버튼을 눌러 온나라/새올 기안 본문에 붙여넣으세요.
-        </span>
-        <button type="button" class="btn btn-primary btn-sm" onclick="copyMealDocText(this)">📋 지출품의 문구 복사</button>
-      </div>
-      <div id="meal-doc-output" class="result-box"></div>
     </section>
   </main>
 
   <script>
     let mealRecords = [];
-    let storeList = [
-      { name: '장부식당1', bizNo: '', bank: '농협', account: '', unpaid: 0, allocated: 0 },
-      { name: '장부식당2', bizNo: '', bank: '기업', account: '', unpaid: 0, allocated: 0 }
-    ];
+    let currentFilter = 'all';
+    let detectedPeriodTitle = '';
+    let preservedRestaurants = null;
+    let preservedRestaurantMaster = null;
 
     function initMealPage() {
       setupDropZone(document.getElementById('meal-raw-box'), handleMealRawFile);
-      setupDropZone(document.getElementById('meal-store-box'), handleMealStoreFile);
 
       document.getElementById('meal-raw-input').addEventListener('change', function() {
-        if (this.files[0]) { handleMealRawFile(this.files[0]); this.value = ''; }
+        if (this.files[0]) {
+          handleMealRawFile(this.files[0]);
+          this.value = '';
+        }
       });
-      document.getElementById('meal-store-input').addEventListener('change', function() {
-        if (this.files[0]) { handleMealStoreFile(this.files[0]); this.value = ''; }
-      });
+
+      restoreStateIfReturned();
     }
 
     if (document.readyState === 'loading') {
@@ -217,13 +226,47 @@
       initMealPage();
     }
 
+    function restoreStateIfReturned() {
+      try {
+        if (!window.name || !window.name.startsWith('MEAL_PORTAL_STATE:')) return;
+        const saved = JSON.parse(window.name.slice('MEAL_PORTAL_STATE:'.length));
+        if (!saved || typeof saved !== 'object') return;
+
+        if (Array.isArray(saved.restaurants)) preservedRestaurants = saved.restaurants;
+        if (Array.isArray(saved.uploadedRestaurantMaster)) preservedRestaurantMaster = saved.uploadedRestaurantMaster;
+        if (saved.periodTitle) detectedPeriodTitle = saved.periodTitle;
+        if (saved.deptName) document.getElementById('meal-dept-input').value = saved.deptName;
+        if (saved.unitPrice) document.getElementById('meal-unit-price').value = saved.unitPrice;
+        if (typeof saved.weekdayMin === 'number') document.getElementById('meal-weekday-min').value = saved.weekdayMin;
+        if (typeof saved.holidayMin === 'number') document.getElementById('meal-holiday-min').value = saved.holidayMin;
+
+        if (Array.isArray(saved.allRecords) && saved.allRecords.length > 0) {
+          mealRecords = saved.allRecords;
+          document.getElementById('meal-raw-box').classList.add('loaded');
+          showStatus('meal-raw-status', `✅ 이전 작업 내역 복원 완료 (총 ${mealRecords.length}건)`, false);
+          document.getElementById('meal-review-section').style.display = 'block';
+          renderMealReviewTable();
+        }
+      } catch (e) {
+        console.warn('이전 상태 복원 중 오류:', e);
+      }
+    }
+
     function setupDropZone(boxEl, callback) {
       if (!boxEl) return;
       ['dragenter', 'dragover'].forEach(ev => {
-        boxEl.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); boxEl.classList.add('dragover'); });
+        boxEl.addEventListener(ev, e => {
+          e.preventDefault();
+          e.stopPropagation();
+          boxEl.classList.add('dragover');
+        });
       });
       ['dragleave', 'drop'].forEach(ev => {
-        boxEl.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); boxEl.classList.remove('dragover'); });
+        boxEl.addEventListener(ev, e => {
+          e.preventDefault();
+          e.stopPropagation();
+          boxEl.classList.remove('dragover');
+        });
       });
       boxEl.addEventListener('drop', e => {
         if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
@@ -240,16 +283,34 @@
       el.textContent = msg;
     }
 
+    function normalizeWorkDate(raw) {
+      if (raw === null || raw === undefined || raw === '') return '';
+      if (typeof raw === 'number' && raw > 20000 && raw < 90000) {
+        const utcDays = Math.floor(raw - 25569);
+        const d = new Date(utcDays * 86400 * 1000);
+        const y = d.getUTCFullYear();
+        const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const day = String(d.getUTCDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+      const s = String(raw).trim();
+      const m = s.match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+      if (m) {
+        return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+      }
+      return s.slice(0, 10);
+    }
+
     function parseMinutes(val) {
-      const s = String(val || '').trim();
+      const s = String(val ?? '').trim();
       if (!s) return 0;
       if (s.includes(':')) {
         const parts = s.split(':').map(Number);
         return (parts[0] || 0) * 60 + (parts[1] || 0);
       }
-      const num = Number(s);
+      const num = Number(s.replace(/,/g, ''));
       if (isNaN(num)) return 0;
-      return num <= 15 ? Math.round(num * 60) : Math.round(num);
+      return (num > 0 && num <= 15 && !Number.isInteger(num)) ? Math.round(num * 60) : Math.round(num);
     }
 
     function isWeekendDate(dateStr) {
@@ -266,7 +327,9 @@
       const reader = new FileReader();
       reader.onload = function(e) {
         try {
-          if (typeof XLSX === 'undefined') throw new Error('엑셀 라이브러리 로드 대기 중입니다. 새로고침 후 다시 시도해 주세요.');
+          if (typeof XLSX === 'undefined') {
+            throw new Error('엑셀 라이브러리 로드 대기 중입니다. 새로고침 후 다시 시도해 주세요.');
+          }
           const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
           const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
 
@@ -274,13 +337,33 @@
           if (hIdx === -1) throw new Error('엑셀에서 [성명] 열을 찾지 못했습니다.');
 
           const headers = rows[hIdx].map(h => String(h || '').replace(/\s+/g, '').trim());
-          const findCol = keys => headers.findIndex(h => keys.some(k => h.includes(k)));
+          const findExactOrIncludes = (exactList, incList) => {
+            let idx = headers.findIndex(h => exactList.includes(h));
+            if (idx === -1 && incList) {
+              idx = headers.findIndex(h => incList.some(k => h.includes(k)));
+            }
+            return idx;
+          };
 
-          const iName = findCol(['성명']);
-          const iDept = findCol(['부서']);
-          const iDate = findCol(['근무일자', '일자', '날짜']);
-          const iType = findCol(['구분', '휴일', '요일']);
-          const iMin = findCol(['인정시간', '인정분', '초과시간']);
+          const iDate = findExactOrIncludes(['근무일자'], ['근무일', '일자', '날짜']);
+          const iDept = findExactOrIncludes(['부서'], ['부서명']);
+          const iRank = findExactOrIncludes(['직급'], ['직위']);
+          const iName = findExactOrIncludes(['성명'], ['이름']);
+          const iBirth = findExactOrIncludes(['생년월일'], ['생년']);
+          const iWorkType = findExactOrIncludes(['근무형태'], ['근무구분']);
+          const iOnSite = findExactOrIncludes(['현업여부'], ['현업']);
+          const iDayType = findExactOrIncludes(['휴일구분', '구분'], ['휴일', '요일']);
+          const iDataType = findExactOrIncludes(['자료구분'], ['자료']);
+          const iApproval = findExactOrIncludes(['결재상태'], ['결재']);
+          const iBaseIn = findExactOrIncludes(['출근(기본)'], []);
+          const iBaseOut = findExactOrIncludes(['퇴근(기본)'], []);
+          const iReqIn = findExactOrIncludes(['출근(신청)'], []);
+          const iReqOut = findExactOrIncludes(['퇴근(신청)'], []);
+          const iActIn = findExactOrIncludes(['출근(실제)'], []);
+          const iActOut = findExactOrIncludes(['퇴근(실제)'], []);
+          const iTotalMin = findExactOrIncludes(['총초과(분)', '총초과'], ['총초과']);
+          const iDeductMin = findExactOrIncludes(['제외(분)', '제외'], ['제외시간']);
+          const iAllowMin = findExactOrIncludes(['수당시간(분)', '수당시간', '인정시간(분)', '인정시간'], ['수당시간', '인정시간', '인정분', '초과시간']);
 
           const parsed = [];
           for (let r = hIdx + 1; r < rows.length; r++) {
@@ -289,31 +372,59 @@
             const name = String(row[iName] || '').trim();
             if (!name || name === '계' || name === '합계') continue;
 
+            const workDate = iDate !== -1 ? normalizeWorkDate(row[iDate]) : '';
             const dept = iDept !== -1 ? String(row[iDept] || '').trim() : '의사담당관';
-            const dateStr = iDate !== -1 ? String(row[iDate] || '').trim().slice(0, 10) : '';
-            const rawType = iType !== -1 ? String(row[iType] || '').trim() : '';
-            const isHoliday = rawType.includes('휴일') || rawType.includes('토') || rawType.includes('일') || isWeekendDate(dateStr);
-            const mins = iMin !== -1 ? parseMinutes(row[iMin]) : 0;
+            const rawDayType = iDayType !== -1 ? String(row[iDayType] || '').trim() : '';
+            const isHoliday = rawDayType.includes('휴일') || rawDayType.includes('토') || rawDayType.includes('일') || isWeekendDate(workDate);
+            const allowanceMin = iAllowMin !== -1 ? parseMinutes(row[iAllowMin]) : 0;
 
             parsed.push({
               included: false,
               isHoliday,
-              dateStr,
+              workDate,
+              dept: dept || '의사담당관',
+              rank: iRank !== -1 ? String(row[iRank] || '').trim() : '',
               name,
-              dept,
-              mins,
+              birth: iBirth !== -1 ? String(row[iBirth] || '').trim() : '',
+              workType: iWorkType !== -1 ? String(row[iWorkType] || '').trim() : '',
+              onSite: iOnSite !== -1 ? String(row[iOnSite] || '').trim() : '',
+              dayType: rawDayType || (isHoliday ? '휴일' : '평일'),
+              dataType: iDataType !== -1 ? String(row[iDataType] || '').trim() : '',
+              approval: iApproval !== -1 ? String(row[iApproval] || '').trim() : '',
+              baseIn: iBaseIn !== -1 ? String(row[iBaseIn] || '').trim() : '',
+              baseOut: iBaseOut !== -1 ? String(row[iBaseOut] || '').trim() : '',
+              reqIn: iReqIn !== -1 ? String(row[iReqIn] || '').trim() : '',
+              reqOut: iReqOut !== -1 ? String(row[iReqOut] || '').trim() : '',
+              actIn: iActIn !== -1 ? String(row[iActIn] || '').trim() : '',
+              actOut: iActOut !== -1 ? String(row[iActOut] || '').trim() : '',
+              totalMin: iTotalMin !== -1 ? parseMinutes(row[iTotalMin]) : allowanceMin,
+              deductMin: iDeductMin !== -1 ? parseMinutes(row[iDeductMin]) : 0,
+              allowanceMin,
               note: ''
             });
           }
 
           if (parsed.length === 0) throw new Error('파싱된 초과근무 내역이 없습니다.');
+
           mealRecords = parsed;
+
+          // 첫 유효 근무일자 및 부서명 자동 추출
+          const firstWithDate = parsed.find(x => /^\d{4}-\d{2}/.test(x.workDate));
+          if (firstWithDate) {
+            const ym = firstWithDate.workDate.match(/^(\d{4})-(\d{2})/);
+            if (ym) detectedPeriodTitle = `${ym[1]}년 ${Number(ym[2])}월`;
+          }
+          const firstDept = parsed.find(x => x.dept);
+          if (firstDept) {
+            document.getElementById('meal-dept-input').value = firstDept.dept;
+          }
+
+          window.hasUnsavedPortalData = true;
           recalcMealSelection();
 
           document.getElementById('meal-raw-box').classList.add('loaded');
-          showStatus('meal-raw-status', `✅ 총 ${parsed.length}건 로드 완료`, false);
+          showStatus('meal-raw-status', `✅ 총 ${parsed.length}건 로드 완료${detectedPeriodTitle ? ' (' + detectedPeriodTitle + ')' : ''}`, false);
           document.getElementById('meal-review-section').style.display = 'block';
-          document.getElementById('meal-alloc-section').style.display = 'block';
         } catch (err) {
           showStatus('meal-raw-status', '❌ ' + err.message, true);
         }
@@ -327,220 +438,136 @@
 
       mealRecords.forEach(item => {
         const threshold = item.isHoliday ? hdMin : wdMin;
-        item.included = item.mins >= threshold;
+        item.included = item.allowanceMin >= threshold;
         item.note = item.included
           ? `${item.isHoliday ? '휴일' : '평일'} ${threshold}분 이상 충족`
           : `기준(${threshold}분) 미달`;
       });
 
       renderMealReviewTable();
-      recalcRestaurantAllocation();
+    }
+
+    function onCriterionChange() {
+      renderMealReviewTable();
+    }
+
+    function setTableFilter(mode) {
+      currentFilter = mode;
+      renderMealReviewTable();
+    }
+
+    function toggleRecordInclude(idx, checked) {
+      if (!mealRecords[idx]) return;
+      mealRecords[idx].included = checked;
+      mealRecords[idx].note = checked ? '수동 선택(지급 포함)' : '수동 제외';
+      window.hasUnsavedPortalData = true;
+      renderMealReviewTable();
     }
 
     function renderMealReviewTable() {
       const unitPrice = Math.max(0, Number(document.getElementById('meal-unit-price').value) || 9000);
       const selected = mealRecords.filter(x => x.included);
+      const totalBudget = selected.length * unitPrice;
+
       document.getElementById('meal-selected-summary').textContent =
-        `선정: ${selected.length}식 · 총 ${(selected.length * unitPrice).toLocaleString()}원`;
+        `선정: ${selected.length.toLocaleString()}식 · 총 ${totalBudget.toLocaleString()}원`;
+      document.getElementById('next-step-count').textContent = selected.length.toLocaleString();
+      document.getElementById('next-step-budget').textContent = totalBudget.toLocaleString();
 
-      document.getElementById('meal-review-tbody').innerHTML = mealRecords.map((item, idx) => `
-        <tr class="${item.included ? '' : 'row-excluded'}">
-          <td class="text-center">
-            <input type="checkbox" ${item.included ? 'checked' : ''} onchange="mealRecords[${idx}].included = this.checked; renderMealReviewTable(); recalcRestaurantAllocation();">
-          </td>
-          <td>
-            <span class="badge-day ${item.isHoliday ? 'badge-holiday' : 'badge-weekday'}">
-              ${item.isHoliday ? '휴일' : '평일'}
-            </span>
-          </td>
-          <td>${escapeHtml(item.dateStr)}</td>
-          <td><strong>${escapeHtml(item.name)}</strong></td>
-          <td>${escapeHtml(item.dept)}</td>
-          <td class="text-right">${item.mins}분</td>
-          <td class="text-right"><strong>${item.included ? unitPrice.toLocaleString() : 0}원</strong></td>
-          <td style="font-size:0.83rem; color:var(--text-muted);">${escapeHtml(item.note)}</td>
-        </tr>
-      `).join('');
-    }
+      const rowsHtml = mealRecords.map((item, idx) => {
+        if (currentFilter === 'selected' && !item.included) return '';
+        if (currentFilter === 'excluded' && item.included) return '';
 
-    function handleMealStoreFile(file) {
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        try {
-          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
-          let hIdx = rows.findIndex(r => Array.isArray(r) && r.some(c => String(c || '').includes('상호') || String(c || '').includes('식당')));
-          if (hIdx === -1) hIdx = 0;
-
-          const headers = rows[hIdx].map(h => String(h || '').trim());
-          const iName = headers.findIndex(h => h.includes('상호') || h.includes('식당'));
-          const iBiz = headers.findIndex(h => h.includes('사업자'));
-          const iBank = headers.findIndex(h => h.includes('은행'));
-          const iAcct = headers.findIndex(h => h.includes('계좌'));
-          const iUnpaid = headers.findIndex(h => h.includes('미결제') || h.includes('장부') || h.includes('금액'));
-
-          if (iName === -1) throw new Error('식당 마스터에서 [상호] 또는 [식당명] 열을 찾지 못했습니다.');
-
-          const loaded = [];
-          for (let r = hIdx + 1; r < rows.length; r++) {
-            const nm = String(rows[r][iName] || '').trim();
-            if (!nm) continue;
-            loaded.push({
-              name: nm,
-              bizNo: iBiz !== -1 ? String(rows[r][iBiz] || '').trim() : '',
-              bank: iBank !== -1 ? String(rows[r][iBank] || '').trim() : '',
-              account: iAcct !== -1 ? String(rows[r][iAcct] || '').trim() : '',
-              unpaid: iUnpaid !== -1 ? (Number(String(rows[r][iUnpaid] || '0').replace(/[^0-9.-]/g, '')) || 0) : 0,
-              allocated: 0
-            });
-          }
-
-          if (loaded.length === 0) throw new Error('추출된 식당 정보가 없습니다.');
-          storeList = loaded;
-          document.getElementById('meal-store-box').classList.add('loaded');
-          showStatus('meal-store-status', `✅ 장부식당 ${loaded.length}개소 로드 완료`, false);
-          recalcRestaurantAllocation();
-        } catch (err) {
-          showStatus('meal-store-status', '❌ ' + err.message, true);
-        }
-      };
-      reader.readAsArrayBuffer(file);
-    }
-
-    function downloadStoreMasterSample() {
-      if (typeof XLSX === 'undefined') return;
-      const aoa = [
-        ['상호', '사업자번호', '은행', '계좌번호', '현재장부미결제액'],
-        ['한식당예시', '123-45-67890', '농협', '302-0000-0000-00', 0]
-      ];
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), '장부식당마스터');
-      XLSX.writeFile(wb, '장부식당_마스터양식.xlsx');
-    }
-
-    function addRestaurantRow() {
-      storeList.push({ name: `장부식당${storeList.length + 1}`, bizNo: '', bank: '', account: '', unpaid: 0, allocated: 0 });
-      recalcRestaurantAllocation();
-    }
-
-    function recalcRestaurantAllocation() {
-      const unitPrice = Math.max(0, Number(document.getElementById('meal-unit-price').value) || 9000);
-      const selectedCount = mealRecords.filter(x => x.included).length;
-      const totalBudget = selectedCount * unitPrice;
-      const unpaidSum = storeList.reduce((s, st) => s + Math.max(0, Number(st.unpaid) || 0), 0);
-
-      if (unpaidSum <= 0) {
-        storeList.forEach(st => { st.allocated = 0; });
-      } else if (totalBudget >= unpaidSum) {
-        // 미결제 전액 충당 후 잔여 예산은 미결제 비율대로 선충전 안분
-        let distributed = 0;
-        storeList.forEach((st, idx) => {
-          const u = Math.max(0, Number(st.unpaid) || 0);
-          if (idx === storeList.length - 1) {
-            st.allocated = Math.max(0, totalBudget - distributed);
-          } else {
-            const share = Math.floor((totalBudget * (u / unpaidSum)) / 10) * 10;
-            st.allocated = share;
-            distributed += share;
-          }
-        });
-      } else {
-        // 미결제 합계보다 예산이 적을 경우 비례 배분
-        let distributed = 0;
-        storeList.forEach((st, idx) => {
-          const u = Math.max(0, Number(st.unpaid) || 0);
-          if (idx === storeList.length - 1) {
-            st.allocated = Math.max(0, totalBudget - distributed);
-          } else {
-            const share = Math.floor((totalBudget * (u / unpaidSum)) / 10) * 10;
-            st.allocated = share;
-            distributed += share;
-          }
-        });
-      }
-
-      const finalSum = storeList.reduce((s, st) => s + st.allocated, 0);
-      document.getElementById('alloc-total-budget').textContent = `${totalBudget.toLocaleString()}원`;
-      document.getElementById('alloc-meal-count').textContent = selectedCount;
-      document.getElementById('alloc-unpaid-sum').textContent = `${unpaidSum.toLocaleString()}원`;
-      document.getElementById('alloc-final-sum').textContent = `${finalSum.toLocaleString()}원`;
-
-      document.getElementById('meal-store-tbody').innerHTML = storeList.map((st, idx) => {
-        const remain = Math.max(0, (Number(st.unpaid) || 0) - st.allocated);
         return `
-          <tr>
-            <td><input type="text" value="${escapeHtml(st.name)}" onchange="storeList[${idx}].name = this.value.trim(); updateMealDocText();"></td>
-            <td><input type="text" value="${escapeHtml(st.bizNo)}" onchange="storeList[${idx}].bizNo = this.value.trim()"></td>
-            <td><input type="text" value="${escapeHtml(st.bank)}" onchange="storeList[${idx}].bank = this.value.trim(); updateMealDocText();"></td>
-            <td><input type="text" value="${escapeHtml(st.account)}" onchange="storeList[${idx}].account = this.value.trim(); updateMealDocText();"></td>
-            <td><input type="number" class="text-right" step="1000" value="${st.unpaid}" onchange="storeList[${idx}].unpaid = Math.max(0, Number(this.value)||0); recalcRestaurantAllocation();"></td>
-            <td class="text-right"><strong style="color:var(--primary);">${st.allocated.toLocaleString()}원</strong></td>
-            <td class="text-right" style="color:var(--text-muted);">${remain.toLocaleString()}원</td>
-            <td class="text-center"><button type="button" class="btn btn-secondary btn-sm" onclick="storeList.splice(${idx},1); recalcRestaurantAllocation();">삭제</button></td>
+          <tr class="${item.included ? '' : 'row-excluded'}">
+            <td class="text-center">
+              <input type="checkbox" ${item.included ? 'checked' : ''} onchange="toggleRecordInclude(${idx}, this.checked)">
+            </td>
+            <td>
+              <span class="badge-day ${item.isHoliday ? 'badge-holiday' : 'badge-weekday'}">
+                ${item.isHoliday ? '휴일' : '평일'}
+              </span>
+            </td>
+            <td>${escapeHtml(item.workDate)}</td>
+            <td><strong>${escapeHtml(item.name)}</strong></td>
+            <td>${escapeHtml(item.rank)}</td>
+            <td>${escapeHtml(item.dept)}</td>
+            <td class="text-right">${item.allowanceMin.toLocaleString()}분</td>
+            <td class="text-right"><strong>${item.included ? unitPrice.toLocaleString() : 0}원</strong></td>
+            <td style="font-size:0.83rem; color:var(--text-muted);">${escapeHtml(item.note)}</td>
           </tr>
         `;
       }).join('');
 
-      updateMealDocText();
+      document.getElementById('meal-review-tbody').innerHTML = rowsHtml || `
+        <tr>
+          <td colspan="9" class="text-center" style="padding:24px; color:var(--text-muted);">
+            표시할 내역이 없습니다.
+          </td>
+        </tr>
+      `;
     }
 
-    function updateMealDocText() {
-      const unitPrice = Math.max(0, Number(document.getElementById('meal-unit-price').value) || 9000);
-      const selectedCount = mealRecords.filter(x => x.included).length;
-      const totalBudget = selectedCount * unitPrice;
+    function goToMealDetail() {
+      const unitPrice = Math.max(1, Number(document.getElementById('meal-unit-price').value) || 9000);
+      const wdMin = Math.max(0, Number(document.getElementById('meal-weekday-min').value) || 120);
+      const hdMin = Math.max(0, Number(document.getElementById('meal-holiday-min').value) || 60);
+      const deptName = document.getElementById('meal-dept-input').value.trim() || '의사담당관';
+      const selected = mealRecords.filter(x => x.included);
 
-      const lines = [
-        `[특근매식비(급량비) 지출 품의 및 정산 내역]`,
-        `1. 산출근거 : ${unitPrice.toLocaleString()}원 × ${selectedCount}식 = 금${totalBudget.toLocaleString()}원`,
-        `2. 채주별(장부식당) 지급 내역 :`
-      ];
-      storeList.filter(st => st.allocated > 0).forEach((st, i) => {
-        lines.push(`  ${i + 1}) ${st.name} : ${st.allocated.toLocaleString()}원 [${st.bank} ${st.account}]`);
-      });
-      document.getElementById('meal-doc-output').textContent = lines.join('\n');
-    }
-
-    function downloadMealEhojoExcel() {
-      if (typeof XLSX === 'undefined') return;
-      const activeStores = storeList.filter(st => st.allocated > 0);
-      if (activeStores.length === 0) {
-        alert('배분 금액이 산출된 식당이 없습니다. 장부 미결제액을 입력해 주세요.');
+      if (selected.length === 0) {
+        alert('지급 대상으로 선정된 건이 없습니다. 최소 1건 이상 선택해 주세요.');
         return;
       }
-      const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const wb = XLSX.utils.book_new();
 
-      const payAoa = [['채주(상호)', '사업자번호', '은행', '계좌번호', '지급금액', '적요']];
-      activeStores.forEach(st => payAoa.push([st.name, st.bizNo, st.bank, st.account, st.allocated, '특근매식비(급량비) 지급']));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(payAoa), '지급내역');
+      const payload = {
+        selectedRows: selected,
+        allRecords: mealRecords,
+        totalBudget: selected.length * unitPrice,
+        unitPrice,
+        weekdayMin: wdMin,
+        holidayMin: hdMin,
+        periodTitle: detectedPeriodTitle,
+        deptName,
+        restaurants: preservedRestaurants || [],
+        uploadedRestaurantMaster: preservedRestaurantMaster || []
+      };
 
-      const custAoa = [['거래처명', '사업자번호', '은행', '계좌번호', '예금주']];
-      activeStores.forEach(st => custAoa.push([st.name, st.bizNo, st.bank, st.account, st.name]));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(custAoa), '거래처');
-
-      XLSX.writeFile(wb, `급량비_e호조업로드_${today}.xlsx`);
+      window.name = 'MEAL_PORTAL_STATE:' + JSON.stringify(payload);
+      window.hasUnsavedPortalData = false;
+      window.location.href = 'meal-detail.html';
     }
 
-    async function copyMealDocText(btnEl) {
-      const text = document.getElementById('meal-doc-output').textContent;
-      try {
-        await navigator.clipboard.writeText(text);
-        const orig = btnEl.textContent;
-        btnEl.textContent = '✅ 복사됨!';
-        setTimeout(() => { btnEl.textContent = orig; }, 1800);
-      } catch (e) {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        alert('품의 문구가 복사되었습니다.');
-      }
+    function goToMealDetailStandalone() {
+      const unitPrice = Math.max(1, Number(document.getElementById('meal-unit-price').value) || 9000);
+      const wdMin = Math.max(0, Number(document.getElementById('meal-weekday-min').value) || 120);
+      const hdMin = Math.max(0, Number(document.getElementById('meal-holiday-min').value) || 60);
+      const deptName = document.getElementById('meal-dept-input').value.trim() || '의사담당관';
+
+      const payload = {
+        selectedRows: [],
+        allRecords: mealRecords,
+        totalBudget: 0,
+        unitPrice,
+        weekdayMin: wdMin,
+        holidayMin: hdMin,
+        periodTitle: detectedPeriodTitle,
+        deptName,
+        restaurants: preservedRestaurants || [],
+        uploadedRestaurantMaster: preservedRestaurantMaster || []
+      };
+
+      window.name = 'MEAL_PORTAL_STATE:' + JSON.stringify(payload);
+      window.hasUnsavedPortalData = false;
+      window.location.href = 'meal-detail.html';
     }
 
     function escapeHtml(str) {
-      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
   </script>
 </body>
