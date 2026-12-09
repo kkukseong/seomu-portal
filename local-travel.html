@@ -310,25 +310,40 @@
           <h3>2. 관외출장 결재완료 파일 취합 및 e호조 서식 생성</h3>
         </div>
 
-        <div class="upload-grid">
+<div class="upload-grid">
           <div id="out-raw-box" class="upload-box">
-            <h4>📂 ① 관외출장여비정산신청 파일 (.xls / .xlsx)</h4>
-            <p>인사랑에서 내려받은 <code>관외출장여비정산신청</code> 파일을 선택하거나 <strong>이 점선 박스 위로 끌어다 놓으세요.</strong></p>
-            <input type="file" id="out-raw-input" class="visually-hidden-file" accept=".xls,.xlsx">
-            <label for="out-raw-input" class="file-label-btn file-label-primary">
-              📂 관외출장 정산파일 선택
-            </label>
-            <div id="out-raw-status" style="display:none;" class="status-pill"></div>
+            <div>
+              <h4>📂 ① 관외출장여비정산신청 파일</h4>
+              <p>인사랑에서 내려받은 <code>관외출장여비정산신청</code> 파일을 선택하거나 <strong>이 점선 박스 위로 끌어다 놓으세요.</strong></p>
+            </div>
+            <div>
+              <div class="upload-btn-row">
+                <input type="file" id="out-raw-input" class="visually-hidden-file" accept=".xls,.xlsx">
+                <label for="out-raw-input" class="file-label-btn">
+                  📂 관외출장 정산파일 선택
+                </label>
+              </div>
+              <div id="out-raw-status" style="display:none;" class="status-pill"></div>
+            </div>
           </div>
 
           <div id="out-master-box" class="upload-box">
-            <h4>📒 ② 직원 계좌 마스터 파일 (.xlsx)</h4>
-            <p>관내출장 탭에서 이미 마스터를 올렸다면 자동 연동됩니다. 새로 올리려면 이 박스 위로 끌어다 놓으세요.</p>
-            <input type="file" id="out-master-input" class="visually-hidden-file" accept=".xls,.xlsx">
-            <label for="out-master-input" class="file-label-btn file-label-secondary">
-              📂 계좌 마스터 불러오기
-            </label>
-            <div id="out-master-status" style="display:none;" class="status-pill"></div>
+            <div>
+              <h4>📒 ② 직원 계좌 마스터 파일</h4>
+              <p>계좌 마스터 양식을 내려받거나, 기존 마스터·인사랑 파일을 올려 계좌를 자동 연동하세요.</p>
+            </div>
+            <div>
+              <div class="upload-btn-row">
+                <button type="button" class="file-label-btn" onclick="downloadTravelMasterSample()">
+                  📄 마스터 받기
+                </button>
+                <input type="file" id="out-master-input" class="visually-hidden-file" accept=".xls,.xlsx">
+                <label for="out-master-input" class="file-label-btn">
+                  📂 마스터 불러오기
+                </label>
+              </div>
+              <div id="out-master-status" style="display:none;" class="status-pill"></div>
+            </div>
           </div>
         </div>
 
