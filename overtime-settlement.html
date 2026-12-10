@@ -5,8 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>초과근무 정산 - 서무 업무 지원 포탈</title>
   <link rel="stylesheet" href="./style.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"
-          onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';"></script>
   <style>
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
@@ -14,9 +12,9 @@
     .badge.ok { background: #dcfce7; color: #166534; font-weight: 600; }
     .badge.err { background: #fee2e2; color: #991b1b; font-weight: 600; }
     .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
-    .tab { padding: 6px 12px; border: 1px solid var(--border); background: #fff; border-radius: 4px; cursor: pointer; font-weight: 600; }
-    .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .blk { border: 1px solid var(--border); border-radius: 6px; padding: 12px; margin-bottom: 14px; background: #fff; }
+    .tab { padding: 6px 12px; border: 1px solid #cbd5e1; background: #fff; border-radius: 4px; cursor: pointer; font-weight: 600; }
+    .tab.active { background: #1e3a8a; color: #fff; border-color: #1e3a8a; }
+    .blk { border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 14px; background: #fff; }
     .blk-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
     .copy-msg { font-size: 12px; color: #166534; font-weight: 600; }
     .err-box { color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; padding: 10px; border-radius: 4px; margin-bottom: 12px; display: none; }
@@ -87,6 +85,12 @@
       box.textContent = msg;
     }
 
+    function clearErr() {
+      const box = document.getElementById('errBox');
+      box.style.display = 'none';
+      box.textContent = '';
+    }
+
     function setBadge(id, text, cls) {
       const el = document.getElementById(id);
       el.textContent = text;
@@ -96,64 +100,343 @@
     document.getElementById('masterFile').addEventListener('change', e => {
       const f = e.target.files[0];
       e.target.value = '';
-      loadFile(f, 'm');
+      handleUpload(f, 'm');
     });
 
     document.getElementById('overtimeFile').addEventListener('change', e => {
       const f = e.target.files[0];
       e.target.value = '';
-      loadFile(f, 'o');
+      handleUpload(f, 'o');
     });
 
-    function normalizeRows(rows) {
-      return rows.map(r => {
-        const obj = {};
-        Object.keys(r).forEach(k => { obj[k.trim()] = r[k]; });
-        return obj;
-      });
-    }
-
-    function loadFile(file, kind) {
+    async function handleUpload(file, kind) {
       if (!file) return;
+      clearErr();
       const badgeId = kind === 'm' ? 'masterStatus' : 'overtimeStatus';
       setBadge(badgeId, '읽는 중...', '');
 
-      if (typeof XLSX === 'undefined') {
-        setBadge(badgeId, '라이브러리 실패', 'err');
-        showErr('엑셀 파싱 라이브러리가 로드되지 않았어. 새로고침(Ctrl+Shift+R) 후 다시 시도해 봐.');
-        return;
+      try {
+        const buf = await file.arrayBuffer();
+        const u8 = new Uint8Array(buf);
+        let grid = [];
+
+        if (u8[0] === 0x50 && u8[1] === 0x4B) {
+          grid = await parseXlsx(u8);
+        } else if (u8[0] === 0xD0 && u8[1] === 0xCF) {
+          grid = parseBiff8Xls(u8);
+        } else {
+          grid = parseTextOrHtml(u8);
+        }
+
+        const rows = gridToObjects(grid);
+        if (!rows.length) throw new Error('유효한 데이터 행을 찾지 못했습니다.');
+
+        if (kind === 'm') {
+          masterRows = rows;
+          setBadge(badgeId, `완료 (${rows.length}명)`, 'ok');
+        } else {
+          overtimeRows = rows;
+          setBadge(badgeId, `완료 (${rows.length}건)`, 'ok');
+        }
+        calcAll();
+      } catch (err) {
+        setBadge(badgeId, '오류', 'err');
+        showErr(`${file.name} 처리 실패: ${err.message}`);
+      }
+    }
+
+    function gridToObjects(grid) {
+      const headerIdx = grid.findIndex(r => r.some(c => String(c).trim() === '고유식별번호' || String(c).trim() === '성명'));
+      if (headerIdx === -1) return [];
+      const headers = grid[headerIdx].map(h => String(h ?? '').trim());
+      const out = [];
+      for (let i = headerIdx + 1; i < grid.length; i++) {
+        const row = grid[i];
+        if (!row || !row.some(v => String(v ?? '').trim() !== '')) continue;
+        const obj = {};
+        headers.forEach((h, cIdx) => {
+          if (h) obj[h] = row[cIdx] ?? '';
+        });
+        out.push(obj);
+      }
+      return out;
+    }
+
+    // 1. 순수 JS .xlsx 파서 (ZIP Central Directory + DecompressionStream)
+    async function parseXlsx(u8) {
+      const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+      let eocd = -1;
+      for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65558); i--) {
+        if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      if (eocd === -1) throw new Error('손상된 XLSX 파일입니다.');
+
+      const cdOffset = dv.getUint32(eocd + 16, true);
+      const cdEntries = dv.getUint16(eocd + 10, true);
+      const dec = new TextDecoder('utf-8');
+      const entries = {};
+      let pos = cdOffset;
+
+      for (let i = 0; i < cdEntries; i++) {
+        if (dv.getUint32(pos, true) !== 0x02014b50) break;
+        const method = dv.getUint16(pos + 10, true);
+        const compSize = dv.getUint32(pos + 20, true);
+        const nameLen = dv.getUint16(pos + 28, true);
+        const extraLen = dv.getUint16(pos + 30, true);
+        const commentLen = dv.getUint16(pos + 32, true);
+        const localOff = dv.getUint32(pos + 42, true);
+        const name = dec.decode(u8.subarray(pos + 46, pos + 46 + nameLen));
+        entries[name] = { method, compSize, localOff };
+        pos += 46 + nameLen + extraLen + commentLen;
       }
 
-      const reader = new FileReader();
-      reader.onload = ev => {
-        try {
-          const data = new Uint8Array(ev.target.result);
-          const wb = XLSX.read(data, { type: 'array' });
-          const sheetName = wb.SheetNames[0];
-          if (!sheetName) throw new Error('시트를 찾을 수 없습니다.');
-
-          const rows = normalizeRows(XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' }));
-          if (!rows.length) throw new Error('데이터 행이 비어 있습니다.');
-
-          if (kind === 'm') {
-            masterRows = rows;
-            setBadge(badgeId, `완료 (${rows.length}명)`, 'ok');
-          } else {
-            overtimeRows = rows;
-            setBadge(badgeId, `완료 (${rows.length}건)`, 'ok');
-          }
-
-          calcAll();
-        } catch (err) {
-          setBadge(badgeId, '오류', 'err');
-          showErr(`${file.name} 처리 실패: ${err.message}`);
+      const readEntryText = async (name) => {
+        const ent = entries[name];
+        if (!ent) return null;
+        const lNameLen = dv.getUint16(ent.localOff + 26, true);
+        const lExtraLen = dv.getUint16(ent.localOff + 28, true);
+        const dataStart = ent.localOff + 30 + lNameLen + lExtraLen;
+        const slice = u8.subarray(dataStart, dataStart + ent.compSize);
+        if (ent.method === 0) return dec.decode(slice);
+        if (ent.method === 8) {
+          const ds = new DecompressionStream('deflate-raw');
+          const writer = ds.writable.getWriter();
+          writer.write(slice);
+          writer.close();
+          const ab = await new Response(ds.readable).arrayBuffer();
+          return dec.decode(ab);
         }
+        throw new Error('지원하지 않는 압축 방식입니다.');
       };
-      reader.onerror = () => {
-        setBadge(badgeId, '읽기 실패', 'err');
-        showErr(`${file.name} 파일을 읽을 수 없어.`);
+
+      const sst = [];
+      const sstXml = await readEntryText('xl/sharedStrings.xml');
+      if (sstXml) {
+        const doc = new DOMParser().parseFromString(sstXml, 'application/xml');
+        doc.querySelectorAll('si').forEach(si => {
+          let txt = '';
+          si.querySelectorAll('t').forEach(t => { txt += t.textContent; });
+          sst.push(txt);
+        });
+      }
+
+      const sheetName = Object.keys(entries).filter(k => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort()[0];
+      if (!sheetName) throw new Error('시트 XML을 찾을 수 없습니다.');
+      const sheetXml = await readEntryText(sheetName);
+      const sDoc = new DOMParser().parseFromString(sheetXml, 'application/xml');
+
+      const colToIdx = (ref) => {
+        const letters = ref.replace(/[0-9]/g, '');
+        let n = 0;
+        for (let i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64);
+        return n - 1;
       };
-      reader.readAsArrayBuffer(file);
+
+      const grid = [];
+      sDoc.querySelectorAll('sheetData > row').forEach(rEl => {
+        const rIdx = Number(rEl.getAttribute('r')) - 1;
+        const rowArr = [];
+        rEl.querySelectorAll('c').forEach(cEl => {
+          const cIdx = colToIdx(cEl.getAttribute('r') || 'A1');
+          const type = cEl.getAttribute('t');
+          let val = '';
+          if (type === 's') {
+            const v = cEl.querySelector('v');
+            val = v ? (sst[Number(v.textContent)] ?? '') : '';
+          } else if (type === 'inlineStr') {
+            cEl.querySelectorAll('t').forEach(t => { val += t.textContent; });
+          } else {
+            const v = cEl.querySelector('v');
+            val = v ? v.textContent : '';
+          }
+          rowArr[cIdx] = val;
+        });
+        grid[rIdx] = rowArr;
+      });
+      return grid;
+    }
+
+    // 2. 순수 JS BIFF8 .xls 파서 (새올 출력물 지원)
+    function parseBiff8Xls(u8) {
+      const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+      const secSize = 1 << dv.getUint16(30, true);
+      const fatSectors = dv.getUint32(44, true);
+      const dirStart = dv.getUint32(48, true);
+      const difatStart = dv.getUint32(60, true);
+      const difatCount = dv.getUint32(64, true);
+
+      const difat = [];
+      for (let i = 0; i < 109; i++) difat.push(dv.getUint32(76 + i * 4, true));
+      let curDifat = difatStart;
+      for (let d = 0; d < difatCount && curDifat < 0xFFFFFFFC; d++) {
+        const off = (curDifat + 1) * secSize;
+        const cnt = secSize / 4 - 1;
+        for (let i = 0; i < cnt; i++) difat.push(dv.getUint32(off + i * 4, true));
+        curDifat = dv.getUint32(off + cnt * 4, true);
+      }
+
+      const fat = [];
+      for (let i = 0; i < fatSectors; i++) {
+        const s = difat[i];
+        if (s < 0xFFFFFFFC) {
+          const off = (s + 1) * secSize;
+          for (let j = 0; j < secSize / 4; j++) fat.push(dv.getUint32(off + j * 4, true));
+        }
+      }
+
+      const readChain = (start) => {
+        const chunks = [];
+        let cur = start;
+        const seen = new Set();
+        while (cur < 0xFFFFFFFC && !seen.has(cur)) {
+          seen.add(cur);
+          const off = (cur + 1) * secSize;
+          chunks.push(u8.subarray(off, off + secSize));
+          cur = fat[cur];
+        }
+        const total = chunks.reduce((s, c) => s + c.length, 0);
+        const out = new Uint8Array(total);
+        let p = 0;
+        chunks.forEach(c => { out.set(c, p); p += c.length; });
+        return out;
+      };
+
+      const dirBytes = readChain(dirStart);
+      const dirDv = new DataView(dirBytes.buffer);
+      const u16Dec = new TextDecoder('utf-16le');
+      let wbBytes = null;
+
+      for (let i = 0; i + 128 <= dirBytes.length; i += 128) {
+        const nLen = dirDv.getUint16(i + 64, true);
+        if (nLen > 2) {
+          const name = u16Dec.decode(dirBytes.subarray(i, i + nLen - 2));
+          if (name === 'Workbook' || name === 'Book') {
+            const startSec = dirDv.getUint32(i + 116, true);
+            const streamSize = dirDv.getUint32(i + 120, true);
+            wbBytes = readChain(startSec).subarray(0, streamSize);
+            break;
+          }
+        }
+      }
+      if (!wbBytes) throw new Error('Workbook 스트림을 찾을 수 없습니다.');
+
+      const wbDv = new DataView(wbBytes.buffer, wbBytes.byteOffset, wbBytes.byteLength);
+      const recs = [];
+      let pos = 0;
+      while (pos + 4 <= wbBytes.length) {
+        const rid = wbDv.getUint16(pos, true);
+        const rlen = wbDv.getUint16(pos + 2, true);
+        recs.push({ rid, data: wbBytes.subarray(pos + 4, pos + 4 + rlen) });
+        pos += 4 + rlen;
+      }
+
+      const sst = [];
+      const latinDec = new TextDecoder('latin1');
+      for (let idx = 0; idx < recs.length; idx++) {
+        if (recs[idx].rid === 0x00FC) {
+          const pDv = new DataView(recs[idx].data.buffer, recs[idx].data.byteOffset, recs[idx].data.byteLength);
+          const uniqueCount = pDv.getUint32(4, true);
+          const chunks = [recs[idx].data.subarray(8)];
+          let j = idx + 1;
+          while (j < recs.length && recs[j].rid === 0x003C) {
+            chunks.push(recs[j].data);
+            j++;
+          }
+          let cIdx = 0, cOff = 0;
+          const readBytes = (n) => {
+            const res = new Uint8Array(n);
+            let filled = 0;
+            while (filled < n && cIdx < chunks.length) {
+              const take = Math.min(n - filled, chunks[cIdx].length - cOff);
+              res.set(chunks[cIdx].subarray(cOff, cOff + take), filled);
+              filled += take;
+              cOff += take;
+              if (cOff >= chunks[cIdx].length) { cIdx++; cOff = 0; }
+            }
+            return res;
+          };
+
+          for (let s = 0; s < uniqueCount; s++) {
+            const hdr = readBytes(3);
+            if (hdr.length < 3) break;
+            const cch = hdr[0] | (hdr[1] << 8);
+            const flags = hdr[2];
+            const rtRuns = (flags & 0x08) ? (readBytes(2)[0] | (readBytes(2)[1] << 8)) : 0;
+            const extSz = (flags & 0x04) ? new DataView(readBytes(4).buffer).getUint32(0, true) : 0;
+            let str = '', rem = cch, isWide = !!(flags & 0x01);
+
+            while (rem > 0 && cIdx < chunks.length) {
+              if (cOff === 0 && str.length > 0) {
+                isWide = !!(chunks[cIdx][0] & 0x01);
+                cOff = 1;
+              }
+              const bpc = isWide ? 2 : 1;
+              const availChars = Math.floor((chunks[cIdx].length - cOff) / bpc);
+              const takeChars = Math.min(rem, availChars);
+              const slice = chunks[cIdx].subarray(cOff, cOff + takeChars * bpc);
+              cOff += takeChars * bpc;
+              if (cOff >= chunks[cIdx].length) { cIdx++; cOff = 0; }
+              str += isWide ? u16Dec.decode(slice) : latinDec.decode(slice);
+              rem -= takeChars;
+            }
+            if (rtRuns) readBytes(rtRuns * 4);
+            if (extSz) readBytes(extSz);
+            sst.push(str);
+          }
+          break;
+        }
+      }
+
+      const decodeRk = (rk) => {
+        let v = (rk & 0x02) ? (rk >> 2) : new DataView(new Uint32Array([0, rk & 0xFFFFFFFC]).buffer).getFloat64(0, true);
+        return (rk & 0x01) ? v / 100 : v;
+      };
+
+      const grid = [];
+      const setCell = (r, c, v) => {
+        if (!grid[r]) grid[r] = [];
+        grid[r][c] = v;
+      };
+
+      let bofCount = 0;
+      for (const rec of recs) {
+        if (rec.rid === 0x0809) {
+          bofCount++;
+          if (bofCount > 2) break;
+        }
+        if (bofCount === 2) {
+          const rDv = new DataView(rec.data.buffer, rec.data.byteOffset, rec.data.byteLength);
+          if (rec.rid === 0x00FD) {
+            setCell(rDv.getUint16(0, true), rDv.getUint16(2, true), sst[rDv.getUint32(6, true)] ?? '');
+          } else if (rec.rid === 0x0203) {
+            setCell(rDv.getUint16(0, true), rDv.getUint16(2, true), rDv.getFloat64(6, true));
+          } else if (rec.rid === 0x027E) {
+            setCell(rDv.getUint16(0, true), rDv.getUint16(2, true), decodeRk(rDv.getUint32(6, true)));
+          } else if (rec.rid === 0x00BD) {
+            const r = rDv.getUint16(0, true);
+            const cFirst = rDv.getUint16(2, true);
+            const count = (rec.data.length - 6) / 6;
+            for (let k = 0; k < count; k++) {
+              setCell(r, cFirst + k, decodeRk(rDv.getUint32(4 + k * 6 + 2, true)));
+            }
+          }
+        }
+      }
+      return grid;
+    }
+
+    // 3. CSV / HTML 표 형식 대체 파서
+    function parseTextOrHtml(u8) {
+      let text = new TextDecoder('utf-8').decode(u8);
+      if (text.includes('\uFFFD')) text = new TextDecoder('euc-kr').decode(u8);
+      if (/<table/i.test(text)) {
+        const doc = new DOMParser().parseFromString(text, 'text/html');
+        return Array.from(doc.querySelectorAll('tr')).map(tr =>
+          Array.from(tr.querySelectorAll('th,td')).map(td => td.textContent.trim())
+        );
+      }
+      const sep = text.includes('\t') ? '\t' : ',';
+      return text.split(/\r?\n/).map(line => line.split(sep).map(s => s.replace(/^"|"$/g, '').trim()));
     }
 
     function num(v) {
@@ -255,4 +538,168 @@
 
       let html = makeBlock('시트1 (A~I열 전체 데이터)', s1Headers, s1Rows, 's1');
       if (gen.length) html += makePaySection('시트2 [지급내역(1.일반직,일반임기제)]', gen, 's2');
-      if (imgi
+      if (imgi.length) html += makePaySection('시트3 [(2.임기제)]', imgi, 's3');
+
+      document.getElementById('sheetBlocks').innerHTML = html || '<p>해당 구분 대상자가 없습니다.</p>';
+    }
+
+    function makeBlock(title, headers, rows, key) {
+      const tsv = rows.map(r => r.join('\t')).join('\n');
+      window.__TSV = window.__TSV || {};
+      window.__TSV[key] = tsv;
+
+      const ths = headers.map(h => `<th>${h}</th>`).join('');
+      const trs = rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+
+      return `
+        <div class="blk">
+          <div class="blk-head">
+            <b>${title} (${rows.length}행)</b>
+            <div>
+              <span class="copy-msg" id="msg-${key}"></span>
+              <button type="button" class="btn" onclick="copyTsv('${key}')">전체복사</button>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr>${ths}</tr></thead>
+              <tbody>${trs}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function copyTsv(key) {
+      const text = (window.__TSV && window.__TSV[key]) || '';
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showCopyDone(key));
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showCopyDone(key);
+      }
+    }
+
+    function showCopyDone(key) {
+      const el = document.getElementById(`msg-${key}`);
+      el.textContent = '복사됨! ';
+      setTimeout(() => { el.textContent = ''; }, 1500);
+    }
+
+    // 4. 순수 JS .xlsx 생성기 (마스터 서식 다운로드 - 외부 라이브러리 불필요)
+    function downloadMasterTemplate() {
+      const rows = [
+        ['성명', '고유식별번호', '직급', '구분', '은행', '계좌번호', '정산대상'],
+        ['홍길동', 'A0101234', '7급', '전입', '기업', '010-1234-5678', '포함'],
+        ['김철수', 'B0205678', '6급', '파견', '농협', '302-1234-5678-91', '포함'],
+        ['이영희', 'A0309999', '시선제임기제다급', '전입', '신한', '110-123-456789', '포함']
+      ];
+
+      const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      const sheetRowsXml = rows.map((r, rIdx) => {
+        const cells = r.map((v, cIdx) => {
+          const ref = String.fromCharCode(65 + cIdx) + (rIdx + 1);
+          return `<c r="${ref}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`;
+        }).join('');
+        return `<row r="${rIdx + 1}">${cells}</row>`;
+      }).join('');
+
+      const files = [
+        {
+          name: '[Content_Types].xml',
+          data: '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'
+        },
+        {
+          name: '_rels/.rels',
+          data: '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'
+        },
+        {
+          name: 'xl/workbook.xml',
+          data: '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="직원계좌마스터" sheetId="1" r:id="rId1"/></sheets></workbook>'
+        },
+        {
+          name: 'xl/_rels/workbook.xml.rels',
+          data: '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'
+        },
+        {
+          name: 'xl/worksheets/sheet1.xml',
+          data: `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${sheetRowsXml}</sheetData></worksheet>`
+        }
+      ];
+
+      const enc = new TextEncoder();
+      const crcTable = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        crcTable[i] = c;
+      }
+      const crc32 = (u8) => {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      };
+
+      const parts = [], cdParts = [];
+      let offset = 0;
+      files.forEach(f => {
+        const nameBytes = enc.encode(f.name);
+        const dataBytes = enc.encode(f.data);
+        const crc = crc32(dataBytes);
+
+        const lh = new Uint8Array(30 + nameBytes.length);
+        const lDv = new DataView(lh.buffer);
+        lDv.setUint32(0, 0x04034b50, true);
+        lDv.setUint16(4, 20, true);
+        lDv.setUint32(14, crc, true);
+        lDv.setUint32(18, dataBytes.length, true);
+        lDv.setUint32(22, dataBytes.length, true);
+        lDv.setUint16(26, nameBytes.length, true);
+        lh.set(nameBytes, 30);
+
+        const cd = new Uint8Array(46 + nameBytes.length);
+        const cDv = new DataView(cd.buffer);
+        cDv.setUint32(0, 0x02014b50, true);
+        cDv.setUint16(4, 20, true);
+        cDv.setUint16(6, 20, true);
+        cDv.setUint32(16, crc, true);
+        cDv.setUint32(20, dataBytes.length, true);
+        cDv.setUint32(24, dataBytes.length, true);
+        cDv.setUint16(28, nameBytes.length, true);
+        cDv.setUint32(42, offset, true);
+        cd.set(nameBytes, 46);
+
+        parts.push(lh, dataBytes);
+        cdParts.push(cd);
+        offset += lh.length + dataBytes.length;
+      });
+
+      const cdSize = cdParts.reduce((s, p) => s + p.length, 0);
+      const eocd = new Uint8Array(22);
+      const eDv = new DataView(eocd.buffer);
+      eDv.setUint32(0, 0x06054b50, true);
+      eDv.setUint16(8, files.length, true);
+      eDv.setUint16(10, files.length, true);
+      eDv.setUint32(12, cdSize, true);
+      eDv.setUint32(16, offset, true);
+
+      const blob = new Blob([...parts, ...cdParts, eocd], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = '직원계좌_마스터_서식.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
