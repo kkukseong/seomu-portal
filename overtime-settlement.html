@@ -9,14 +9,16 @@
   <style>
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
-    .badge { padding: 2px 8px; border-radius: 4px; font-size: 12px; background: #e2e8f0; }
+    .badge { padding: 2px 8px; border-radius: 4px; font-size: 12px; background: #e2e8f0; white-space: nowrap; }
     .badge.ok { background: #dcfce7; color: #166534; }
+    .badge.err { background: #fee2e2; color: #991b1b; }
     .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
     .tab { padding: 6px 12px; border: 1px solid var(--border); background: #fff; border-radius: 4px; cursor: pointer; font-weight: 600; }
     .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .blk { border: 1px solid var(--border); border-radius: 6px; padding: 12px; margin-bottom: 14px; background: #fff; }
     .blk-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
     .copy-msg { font-size: 12px; color: #166534; font-weight: 600; }
+    .err-box { color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; padding: 10px; border-radius: 4px; margin-bottom: 12px; display: none; }
     @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -24,6 +26,8 @@
   <div id="nav"></div>
 
   <main class="wrap">
+    <div id="errBox" class="err-box"></div>
+
     <div class="grid-2">
       <div class="box">
         <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -31,7 +35,7 @@
           <button type="button" class="btn btn-sub" onclick="downloadMasterTemplate()">마스터 서식 받기</button>
         </div>
         <div class="row">
-          <input type="file" id="masterFile" accept=".xlsx,.xls">
+          <input type="file" id="masterFile" accept=".xlsx,.xls,.csv">
           <span id="masterStatus" class="badge">미업로드</span>
         </div>
       </div>
@@ -39,7 +43,7 @@
       <div class="box">
         <b>2. 초과근무정산내역</b>
         <div class="row">
-          <input type="file" id="overtimeFile" accept=".xlsx,.xls">
+          <input type="file" id="overtimeFile" accept=".xlsx,.xls,.csv">
           <span id="overtimeStatus" class="badge">미업로드</span>
         </div>
       </div>
@@ -76,92 +80,140 @@
     };
     const ORDER = ['5급', '6급', '7급', '일반임기제7급', '8급', '일반임기제8급', '9급', '시선제임기제나급', '시선제임기제다급'];
 
-    document.getElementById('masterFile').addEventListener('change', e => loadFile(e.target.files[0], 'm'));
-    document.getElementById('overtimeFile').addEventListener('change', e => loadFile(e.target.files[0], 'o'));
+    function showErr(msg) {
+      const box = document.getElementById('errBox');
+      box.style.display = 'block';
+      box.textContent = msg;
+    }
+
+    document.getElementById('masterFile').addEventListener('change', e => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      loadFile(f, 'm');
+    });
+
+    document.getElementById('overtimeFile').addEventListener('change', e => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      loadFile(f, 'o');
+    });
 
     function loadFile(file, kind) {
       if (!file) return;
+      const badgeId = kind === 'm' ? 'masterStatus' : 'overtimeStatus';
+
+      if (typeof XLSX === 'undefined') {
+        setBadge(badgeId, '라이브러리 오류', 'err');
+        showErr('엑셀 처리 라이브러리(XLSX)를 불러오지 못했어. 새로고침하거나 네트워크/광고차단기를 확인해 봐.');
+        return;
+      }
+
       const reader = new FileReader();
       reader.onload = ev => {
-        const wb = XLSX.read(ev.target.result, { type: 'array' });
-        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-        if (kind === 'm') {
-          masterRows = rows;
-          setBadge('masterStatus', `완료 (${rows.length})`);
-        } else {
-          overtimeRows = rows;
-          setBadge('overtimeStatus', `완료 (${rows.length})`);
+        try {
+          const data = new Uint8Array(ev.target.result);
+          const wb = XLSX.read(data, { type: 'array', raw: false });
+          const sheetName = wb.SheetNames[0];
+          if (!sheetName) throw new Error('시트를 찾을 수 없습니다.');
+
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
+          if (!rows.length) throw new Error('읽어온 데이터가 비어 있습니다.');
+
+          if (kind === 'm') {
+            masterRows = rows;
+            setBadge(badgeId, `완료 (${rows.length})`, 'ok');
+          } else {
+            overtimeRows = rows;
+            setBadge(badgeId, `완료 (${rows.length})`, 'ok');
+          }
+
+          calcAll();
+        } catch (err) {
+          setBadge(badgeId, '오류', 'err');
+          showErr(`${file.name} 읽기 실패: ${err.message}`);
         }
-        calcAll();
+      };
+      reader.onerror = () => {
+        setBadge(badgeId, '읽기 실패', 'err');
+        showErr(`${file.name} 파일을 읽는 중 오류가 발생했어.`);
       };
       reader.readAsArrayBuffer(file);
     }
 
-    function setBadge(id, text) {
+    function setBadge(id, text, cls) {
       const el = document.getElementById(id);
       el.textContent = text;
-      el.classList.add('ok');
+      el.className = `badge ${cls || ''}`;
+    }
+
+    function num(v) {
+      const n = Number(String(v ?? '').replace(/,/g, '').trim());
+      return Number.isFinite(n) ? n : 0;
     }
 
     function calcAll() {
       if (!masterRows.length || !overtimeRows.length) return;
 
-      const first = overtimeRows.find(r => r['실적연월']) || overtimeRows[0];
-      const ym = String(first['실적연월'] || '202611').trim();
-      meta = {
-        year: ym.slice(0, 4),
-        month: String(parseInt(ym.slice(4, 6), 10) || 11),
-        workDays: Number(first['근무일수']) || 21
-      };
+      try {
+        const first = overtimeRows.find(r => String(r['실적연월'] || '').trim()) || overtimeRows[0];
+        const ym = String(first['실적연월'] || '202611').replace(/[^0-9]/g, '').padEnd(6, '0').slice(0, 6);
+        meta = {
+          year: ym.slice(0, 4),
+          month: String(parseInt(ym.slice(4, 6), 10) || 11),
+          workDays: num(first['근무일수']) || 21
+        };
 
-      const otMap = new Map();
-      overtimeRows.forEach(r => {
-        const id = String(r['고유식별번호'] || '').trim();
-        if (id) otMap.set(id, r);
-      });
-
-      settled = { 전입: [], 파견: [] };
-
-      masterRows.forEach(m => {
-        if (String(m['정산대상'] || '').trim() !== '포함') return;
-        const g = String(m['구분'] || '').trim();
-        if (g !== '전입' && g !== '파견') return;
-
-        const id = String(m['고유식별번호'] || '').trim();
-        const name = String(m['성명'] || '').trim();
-        const rank = String(m['직급'] || '').trim();
-        const bank = String(m['은행'] || '').trim();
-        const acct = String(m['계좌번호'] || '').trim();
-        const ot = otMap.get(id);
-
-        const att = ot && ot['실제출근일수'] !== '' ? Number(ot['실제출근일수']) : null;
-        const shortage = att !== null && att < 15 ? (15 - att) : '';
-        const rec = ot ? (Number(ot['인정시간']) || 0) : 0;
-        const conv = ot ? (Number(ot['연가전환시간']) || 0) : 0;
-        const actual = Math.min(57, Math.max(0, rec - conv));
-        const rate = RATES[rank] || 12368;
-        const note = conv > 0 ? `초과근무연가전환 ${conv}시간` : '';
-        const isImgi = rank.startsWith('시선제') || rank.startsWith('한시') || rank.startsWith('전문');
-
-        settled[g].push({
-          name, id, rank, shortage, rate, base: 10, actual,
-          adjAmt: 0, adjReason: '', nightHr: 0, holDay: 0,
-          bank, acct, note, isImgi
+        const otMap = new Map();
+        overtimeRows.forEach(r => {
+          const id = String(r['고유식별번호'] || '').trim();
+          if (id) otMap.set(id, r);
         });
-      });
 
-      ['전입', '파견'].forEach(g => {
-        settled[g].sort((a, b) => {
-          const ia = ORDER.indexOf(a.rank), ib = ORDER.indexOf(b.rank);
-          return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        settled = { 전입: [], 파견: [] };
+
+        masterRows.forEach(m => {
+          if (String(m['정산대상'] || '').trim() !== '포함') return;
+          const g = String(m['구분'] || '').trim();
+          if (g !== '전입' && g !== '파견') return;
+
+          const id = String(m['고유식별번호'] || '').trim();
+          const name = String(m['성명'] || '').trim();
+          const rank = String(m['직급'] || '').trim();
+          const bank = String(m['은행'] || '').trim();
+          const acct = String(m['계좌번호'] || '').trim();
+          const ot = otMap.get(id);
+
+          const rawAtt = ot && String(ot['실제출근일수'] ?? '').trim() !== '' ? num(ot['실제출근일수']) : null;
+          const shortage = rawAtt !== null && rawAtt < 15 ? (15 - rawAtt) : '';
+          const rec = ot ? num(ot['인정시간']) : 0;
+          const conv = ot ? num(ot['연가전환시간']) : 0;
+          const actual = Math.min(57, Math.max(0, rec - conv));
+          const rate = RATES[rank] || 12368;
+          const note = conv > 0 ? `초과근무연가전환 ${conv}시간` : '';
+          const isImgi = rank.startsWith('시선제') || rank.startsWith('한시') || rank.startsWith('전문');
+
+          settled[g].push({
+            name, id, rank, shortage, rate, base: 10, actual,
+            adjAmt: 0, adjReason: '', nightHr: 0, holDay: 0,
+            bank, acct, note, isImgi
+          });
         });
-      });
 
-      document.getElementById('cntJeon').textContent = settled['전입'].length;
-      document.getElementById('cntPa').textContent = settled['파견'].length;
-      document.getElementById('metaText').textContent = `${meta.year}년 ${meta.month}월 (근무일수 ${meta.workDays}일)`;
-      document.getElementById('resultArea').style.display = 'block';
-      renderBlocks();
+        ['전입', '파견'].forEach(g => {
+          settled[g].sort((a, b) => {
+            const ia = ORDER.indexOf(a.rank), ib = ORDER.indexOf(b.rank);
+            return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+          });
+        });
+
+        document.getElementById('cntJeon').textContent = settled['전입'].length;
+        document.getElementById('cntPa').textContent = settled['파견'].length;
+        document.getElementById('metaText').textContent = `${meta.year}년 ${meta.month}월 (근무일수 ${meta.workDays}일)`;
+        document.getElementById('resultArea').style.display = 'block';
+        renderBlocks();
+      } catch (err) {
+        showErr(`정산 계산 오류: ${err.message}`);
+      }
     }
 
     function setGroup(g, btn) {
@@ -176,11 +228,9 @@
       const gen = list.filter(r => !r.isImgi);
       const imgi = list.filter(r => r.isImgi);
 
-      // 시트1: A~I열 데이터(4행부터 붙여넣기용)
       const s1Headers = ['성명','고유식별번호','출근미달일수','기본시간','실적시간','조정금액','조정사유','시간','일수'];
       const s1Rows = list.map(r => [r.name, r.id, r.shortage, r.base, r.actual, r.adjAmt, r.adjReason, r.nightHr, r.holDay]);
 
-      // 시트2/3: B~G열, L~N열 데이터(4행부터 붙여넣기용)
       const bgHeaders = ['직급','성 명','출근미달일수','단가','기본시간','실적시간'];
       const lnHeaders = ['은행','계좌번호','비 고'];
 
