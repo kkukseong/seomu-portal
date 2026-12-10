@@ -4,17 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>초과근무 정산 - 서무 업무 지원 포탈</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="./style.css">
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #e2e8f0; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+    .badge { padding: 2px 8px; border-radius: 4px; font-size: 12px; background: #e2e8f0; }
     .badge.ok { background: #dcfce7; color: #166534; }
     .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
-    .tab { padding: 6px 14px; border: 1px solid var(--border); background: #fff; border-radius: 4px; cursor: pointer; font-weight: 600; }
+    .tab { padding: 6px 12px; border: 1px solid var(--border); background: #fff; border-radius: 4px; cursor: pointer; font-weight: 600; }
     .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .summary { display: flex; gap: 20px; background: #f1f5f9; padding: 10px 14px; border-radius: 4px; font-weight: 600; margin-bottom: 10px; }
+    .blk { border: 1px solid var(--border); border-radius: 6px; padding: 12px; margin-bottom: 14px; background: #fff; }
+    .blk-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .copy-msg { font-size: 12px; color: #166534; font-weight: 600; }
     @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -22,14 +24,12 @@
   <div id="nav"></div>
 
   <main class="wrap">
-    <!-- 1. 파일 업로드 및 서식 다운로드 -->
     <div class="grid-2">
       <div class="box">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <h3>1. 직원계좌 마스터파일</h3>
-          <button type="button" class="btn btn-sub" onclick="downloadMasterTemplate()">서식 다운로드</button>
+          <b>1. 직원계좌 마스터파일</b>
+          <button type="button" class="btn btn-sub" onclick="downloadMasterTemplate()">마스터 서식 받기</button>
         </div>
-        <p style="color:#64748b; font-size:13px; margin-top:4px;">전입/파견 구분, 은행, 계좌번호, 정산대상(포함/제외) 기준 파일</p>
         <div class="row">
           <input type="file" id="masterFile" accept=".xlsx,.xls">
           <span id="masterStatus" class="badge">미업로드</span>
@@ -37,8 +37,7 @@
       </div>
 
       <div class="box">
-        <h3>2. 초과근무정산내역 (새올 출력물)</h3>
-        <p style="color:#64748b; font-size:13px; margin-top:4px;">복무시스템에서 내려받은 월별 초과근무정산내역 파일</p>
+        <b>2. 초과근무정산내역</b>
         <div class="row">
           <input type="file" id="overtimeFile" accept=".xlsx,.xls">
           <span id="overtimeStatus" class="badge">미업로드</span>
@@ -46,305 +45,206 @@
       </div>
     </div>
 
-    <!-- 2. 정산 실행 및 다운로드 -->
-    <div class="box" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-      <div>
-        <strong>정산 결과 다운로드 (부서별인사랑파일 서식)</strong>
-        <span id="periodInfo" style="color:#64748b; font-size:13px; margin-left:8px;"></span>
-      </div>
-      <div style="display:flex; gap:8px;">
-        <button type="button" class="btn" id="btnDownJeon" onclick="downloadResult('전입')" disabled>전입 파일 다운로드</button>
-        <button type="button" class="btn" id="btnDownPa" onclick="downloadResult('파견')" disabled>파견 파일 다운로드</button>
-      </div>
-    </div>
-
-    <!-- 3. 미리보기 영역 -->
-    <div class="box" id="previewBox" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <div class="tabs">
-          <button type="button" class="tab active" onclick="switchTab('전입', this)">전입 직원 (<span id="cntJeon">0</span>명)</button>
-          <button type="button" class="tab" onclick="switchTab('파견', this)">파견 직원 (<span id="cntPa">0</span>명)</button>
+    <div id="resultArea" style="display:none;">
+      <div class="box">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div class="tabs">
+            <button type="button" class="tab active" onclick="setGroup('전입', this)">전입 (<span id="cntJeon">0</span>명)</button>
+            <button type="button" class="tab" onclick="setGroup('파견', this)">파견 (<span id="cntPa">0</span>명)</button>
+          </div>
+          <div id="metaText" style="color:#475569; font-size:13px;"></div>
         </div>
-        <div style="font-size:12px; color:#64748b;">* 시간외 단가: 5급 16,053 / 6급·나급 13,692 / 7급·다급 12,368 / 8급 12,113 / 9급 10,949원</div>
-      </div>
-
-      <div class="summary" id="summaryBar"></div>
-
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>연번</th>
-              <th>직급</th>
-              <th>성명</th>
-              <th>고유식별번호</th>
-              <th>미달일수</th>
-              <th>단가</th>
-              <th>기본</th>
-              <th>실적</th>
-              <th>기본금액</th>
-              <th>실적금액</th>
-              <th>합계금액</th>
-              <th>은행</th>
-              <th>계좌번호</th>
-              <th>비고</th>
-            </tr>
-          </thead>
-          <tbody id="previewBody"></tbody>
-        </table>
+        <div id="sheetBlocks"></div>
       </div>
     </div>
   </main>
 
-  <script src="common.js"></script>
+  <script src="./common.js"></script>
   <script>
-    let masterData = [];
-    let overtimeData = [];
+    let masterRows = [];
+    let overtimeRows = [];
     let settled = { 전입: [], 파견: [] };
-    let meta = { year: '2026', month: '11', workDays: 21, ym: '202611' };
-    let currentTab = '전입';
+    let meta = { year: '2026', month: '11', workDays: 21 };
+    let curGroup = '전입';
 
-    // 2026년 기준 직급별 시간외근무수당 단가 및 정렬 순서
-    const RATE_MAP = {
+    const RATES = {
       '5급': 16053,
       '6급': 13692, '시선제임기제나급': 13692,
       '7급': 12368, '일반임기제7급': 12368, '시선제임기제다급': 12368,
       '8급': 12113, '일반임기제8급': 12113,
       '9급': 10949, '일반임기제9급': 10949
     };
-    const RANK_ORDER = ['5급', '6급', '7급', '일반임기제7급', '8급', '일반임기제8급', '9급', '시선제임기제나급', '시선제임기제다급'];
+    const ORDER = ['5급', '6급', '7급', '일반임기제7급', '8급', '일반임기제8급', '9급', '시선제임기제나급', '시선제임기제다급'];
 
-    document.getElementById('masterFile').addEventListener('change', e => readExcel(e.target.files[0], 'master'));
-    document.getElementById('overtimeFile').addEventListener('change', e => readExcel(e.target.files[0], 'overtime'));
+    document.getElementById('masterFile').addEventListener('change', e => loadFile(e.target.files[0], 'm'));
+    document.getElementById('overtimeFile').addEventListener('change', e => loadFile(e.target.files[0], 'o'));
 
-    function readExcel(file, type) {
+    function loadFile(file, kind) {
       if (!file) return;
       const reader = new FileReader();
       reader.onload = ev => {
         const wb = XLSX.read(ev.target.result, { type: 'array' });
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
-
-        if (type === 'master') {
-          masterData = rows;
-          const el = document.getElementById('masterStatus');
-          el.textContent = `완료 (${rows.length}명)`;
-          el.classList.add('ok');
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+        if (kind === 'm') {
+          masterRows = rows;
+          setBadge('masterStatus', `완료 (${rows.length})`);
         } else {
-          overtimeData = rows;
-          const el = document.getElementById('overtimeStatus');
-          el.textContent = `완료 (${rows.length}건)`;
-          el.classList.add('ok');
+          overtimeRows = rows;
+          setBadge('overtimeStatus', `완료 (${rows.length})`);
         }
-        processSettlement();
+        calcAll();
       };
       reader.readAsArrayBuffer(file);
     }
 
-    function processSettlement() {
-      if (!masterData.length || !overtimeData.length) return;
+    function setBadge(id, text) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.classList.add('ok');
+    }
 
-      // 실적연월 및 근무일수 추출
-      const sample = overtimeData.find(r => r['실적연월']) || overtimeData[0];
-      const ym = String(sample['실적연월'] || '202611').trim();
-      meta.ym = ym;
-      meta.year = ym.slice(0, 4);
-      meta.month = String(parseInt(ym.slice(4, 6), 10) || 11);
-      meta.workDays = Number(sample['근무일수']) || 21;
+    function calcAll() {
+      if (!masterRows.length || !overtimeRows.length) return;
+
+      const first = overtimeRows.find(r => r['실적연월']) || overtimeRows[0];
+      const ym = String(first['실적연월'] || '202611').trim();
+      meta = {
+        year: ym.slice(0, 4),
+        month: String(parseInt(ym.slice(4, 6), 10) || 11),
+        workDays: Number(first['근무일수']) || 21
+      };
 
       const otMap = new Map();
-      overtimeData.forEach(r => {
+      overtimeRows.forEach(r => {
         const id = String(r['고유식별번호'] || '').trim();
         if (id) otMap.set(id, r);
       });
 
       settled = { 전입: [], 파견: [] };
 
-      masterData.forEach(m => {
+      masterRows.forEach(m => {
         if (String(m['정산대상'] || '').trim() !== '포함') return;
-        const group = String(m['구분'] || '').trim();
-        if (group !== '전입' && group !== '파견') return;
+        const g = String(m['구분'] || '').trim();
+        if (g !== '전입' && g !== '파견') return;
 
         const id = String(m['고유식별번호'] || '').trim();
         const name = String(m['성명'] || '').trim();
         const rank = String(m['직급'] || '').trim();
         const bank = String(m['은행'] || '').trim();
-        const account = String(m['계좌번호'] || '').trim();
+        const acct = String(m['계좌번호'] || '').trim();
         const ot = otMap.get(id);
 
-        // 15일 미만 출근 시 미달일수 계산
-        let shortage = null;
-        if (ot && ot['실제출근일수'] !== '' && Number(ot['실제출근일수']) < 15) {
-          shortage = 15 - Number(ot['실제출근일수']);
-        }
+        const att = ot && ot['실제출근일수'] !== '' ? Number(ot['실제출근일수']) : null;
+        const shortage = att !== null && att < 15 ? (15 - att) : '';
+        const rec = ot ? (Number(ot['인정시간']) || 0) : 0;
+        const conv = ot ? (Number(ot['연가전환시간']) || 0) : 0;
+        const actual = Math.min(57, Math.max(0, rec - conv));
+        const rate = RATES[rank] || 12368;
+        const note = conv > 0 ? `초과근무연가전환 ${conv}시간` : '';
+        const isImgi = rank.startsWith('시선제') || rank.startsWith('한시') || rank.startsWith('전문');
 
-        // 인정시간 - 연가전환시간 (최대 57시간 상한)
-        const recognized = ot ? Number(ot['인정시간']) || 0 : 0;
-        const leaveConv = ot ? Number(ot['연가전환시간']) || 0 : 0;
-        const actualHours = Math.min(57, Math.max(0, recognized - leaveConv));
-        const rate = RATE_MAP[rank] || 12368;
-        const baseHours = 10;
-
-        // 금액 산출 (10원 미만 절사)
-        const baseFull = rate * baseHours;
-        const baseDeduct = shortage ? Math.floor(((baseFull * (shortage / 15)) / 10)) * 10 : 0;
-        const basePay = baseFull - baseDeduct;
-        const actualPay = Math.floor((rate * actualHours) / 10) * 10;
-        const note = leaveConv > 0 ? `초과근무연가전환 ${leaveConv}시간` : '';
-        const isSpecialImgi = rank.startsWith('시선제') || rank.startsWith('한시') || rank.startsWith('전문');
-
-        settled[group].push({
-          name, id, rank, bank, account, shortage, rate,
-          baseHours, actualHours, basePay, actualPay,
-          totalPay: basePay + actualPay, note, isSpecialImgi
+        settled[g].push({
+          name, id, rank, shortage, rate, base: 10, actual,
+          adjAmt: 0, adjReason: '', nightHr: 0, holDay: 0,
+          bank, acct, note, isImgi
         });
       });
 
-      // 직급 우선순위 정렬
       ['전입', '파견'].forEach(g => {
         settled[g].sort((a, b) => {
-          const ia = RANK_ORDER.indexOf(a.rank);
-          const ib = RANK_ORDER.indexOf(b.rank);
+          const ia = ORDER.indexOf(a.rank), ib = ORDER.indexOf(b.rank);
           return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
         });
       });
 
-      document.getElementById('periodInfo').textContent = `(${meta.year}년 ${meta.month}월 / 근무일수 ${meta.workDays}일)`;
       document.getElementById('cntJeon').textContent = settled['전입'].length;
       document.getElementById('cntPa').textContent = settled['파견'].length;
-      document.getElementById('btnDownJeon').disabled = !settled['전입'].length;
-      document.getElementById('btnDownPa').disabled = !settled['파견'].length;
-      document.getElementById('previewBox').style.display = 'block';
-      renderPreview();
+      document.getElementById('metaText').textContent = `${meta.year}년 ${meta.month}월 (근무일수 ${meta.workDays}일)`;
+      document.getElementById('resultArea').style.display = 'block';
+      renderBlocks();
     }
 
-    function switchTab(group, btn) {
-      currentTab = group;
-      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    function setGroup(g, btn) {
+      curGroup = g;
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      renderPreview();
+      renderBlocks();
     }
 
-    function renderPreview() {
-      const list = settled[currentTab] || [];
-      const sumHours = list.reduce((s, r) => s + r.actualHours, 0);
-      const sumBase = list.reduce((s, r) => s + r.basePay, 0);
-      const sumActual = list.reduce((s, r) => s + r.actualPay, 0);
-      const sumTotal = list.reduce((s, r) => s + r.totalPay, 0);
+    function renderBlocks() {
+      const list = settled[curGroup] || [];
+      const gen = list.filter(r => !r.isImgi);
+      const imgi = list.filter(r => r.isImgi);
 
-      document.getElementById('summaryBar').innerHTML = `
-        <span>대상인원: ${list.length}명</span>
-        <span>실적시간 계: ${sumHours.toLocaleString()}시간</span>
-        <span>기본금액 계: ${sumBase.toLocaleString()}원</span>
-        <span>실적금액 계: ${sumActual.toLocaleString()}원</span>
-        <span style="color:var(--primary);">총 합계금액: ${sumTotal.toLocaleString()}원</span>
-      `;
+      // 시트1: A~I열 데이터(4행부터 붙여넣기용)
+      const s1Headers = ['성명','고유식별번호','출근미달일수','기본시간','실적시간','조정금액','조정사유','시간','일수'];
+      const s1Rows = list.map(r => [r.name, r.id, r.shortage, r.base, r.actual, r.adjAmt, r.adjReason, r.nightHr, r.holDay]);
 
-      document.getElementById('previewBody').innerHTML = list.map((r, i) => `
-        <tr>
-          <td>${i + 1}</td>
-          <td>${r.rank}</td>
-          <td>${r.name}</td>
-          <td>${r.id}</td>
-          <td>${r.shortage ?? ''}</td>
-          <td style="text-align:right">${r.rate.toLocaleString()}</td>
-          <td>${r.baseHours}</td>
-          <td>${r.actualHours}</td>
-          <td style="text-align:right">${r.basePay.toLocaleString()}</td>
-          <td style="text-align:right">${r.actualPay.toLocaleString()}</td>
-          <td style="text-align:right; font-weight:700">${r.totalPay.toLocaleString()}</td>
-          <td>${r.bank}</td>
-          <td>${r.account}</td>
-          <td>${r.note}</td>
-        </tr>
-      `).join('');
-    }
+      // 시트2/3: B~G열, L~N열 데이터(4행부터 붙여넣기용)
+      const bgHeaders = ['직급','성 명','출근미달일수','단가','기본시간','실적시간'];
+      const lnHeaders = ['은행','계좌번호','비 고'];
 
-    // 1. 마스터파일 서식 다운로드
-    function downloadMasterTemplate() {
-      const wb = XLSX.utils.book_new();
-      const data = [
-        ['성명', '고유식별번호', '직급', '구분', '은행', '계좌번호', '정산대상'],
-        ['홍길동', 'A0101234', '7급', '전입', '기업', '010-1234-5678', '포함'],
-        ['김철수', 'B0205678', '6급', '파견', '농협', '302-1234-5678-91', '포함'],
-        ['이영희', 'A0309999', '시선제임기제다급', '전입', '신한', '110-123-456789', '포함']
-      ];
-      const ws = XLSX.utils.aoa_to_sheet(data);
-      ws['!cols'] = [{wch:10},{wch:14},{wch:18},{wch:8},{wch:10},{wch:20},{wch:10}];
-      XLSX.utils.book_append_sheet(wb, ws, '직원계좌마스터');
-      XLSX.writeFile(wb, '직원계좌_마스터_서식.xlsx');
-    }
-
-    // 2. 부서별인사랑파일 서식 다운로드 (전입 / 파견)
-    function downloadResult(group) {
-      const list = settled[group];
-      if (!list || !list.length) return;
-
-      const wb = XLSX.utils.book_new();
-
-      // Sheet1: 인사랑 업로드용 시트
-      const notice = " =========== 작성시 주의 사항 ===================\n1. 1,2,3번째 행은 타이틀로써 아래 예제문을 따르십시요. 삭제하면 안됩니다.\n2. 4번째 행부터 입력될 데이터를 작성합니다.\n3. '시간'은 야간근무시간을 입력합니다.\n4. '일수'는 휴일근무일수를 입력합니다.\n5. '조정금액'은 콤마(,)의 유무와 상관없습니다.\n6. '출근미달일수'는 기본출근일수 15일에 미달하는 일수를 입력합니다.";
-      const s1Rows = [
-        [notice, null, null, null, null, null, null, null, null],
-        ['성명', '고유식별번호', '출근미달일수', '시간외수당', null, null, null, '야간근무수당', '휴일근무수당'],
-        ['성명', '고유식별번호', '출근미달일수', '기본시간', '실적시간', '조정금액', '조정사유', '시간', '일수'],
-        ...list.map(r => [r.name, r.id, r.shortage, r.baseHours, r.actualHours, 0, null, 0, 0])
-      ];
-      const ws1 = XLSX.utils.aoa_to_sheet(s1Rows);
-      ws1['!merges'] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
-        { s: { r: 1, c: 3 }, e: { r: 1, c: 6 } }
-      ];
-      ws1['!cols'] = [{wch:10},{wch:14},{wch:12},{wch:10},{wch:10},{wch:10},{wch:14},{wch:10},{wch:10}];
-      XLSX.utils.book_append_sheet(wb, ws1, 'Sheet1');
-
-      // 지급내역 시트 생성 헬퍼
-      const buildPaySheet = (title, items) => {
-        const lastRow = items.length + 3;
-        const rows = [
-          [title, null, null, null, null, null, null, null, null, null, null, null, null, null],
-          ['연번', '직급', '성 명', '15일중\n출근\n미달일수', '단가', '기본\n시간', '실적\n시간', '기본\n금액', '실적\n금액', '조정금액\n(승진,현업,\n착오정산 등)', '합계금액', '은행', '계좌번호', '비 고'],
-          ['계', null, null, null, null, null,
-            { f: `SUM(G4:G${lastRow})` },
-            { f: `SUM(H4:H${lastRow})` },
-            { f: `SUM(I4:I${lastRow})` },
-            { f: `SUM(J4:J${lastRow})` },
-            { f: `SUM(K4:K${lastRow})` },
-            null, null, `${meta.month}월 근무일수: ${meta.workDays}일`
-          ]
-        ];
-
-        items.forEach((r, idx) => {
-          const rn = idx + 4;
-          rows.push([
-            idx + 1, r.rank, r.name, r.shortage, r.rate, r.baseHours, r.actualHours,
-            { f: `E${rn}*F${rn}-ROUNDDOWN(((E${rn}*F${rn})*(D${rn}/15)),-1)` },
-            { f: `ROUNDDOWN(E${rn}*(IF(G${rn}>57,57,G${rn})),-1)` },
-            null,
-            { f: `SUM(H${rn}:J${rn})` },
-            r.bank, r.account, r.note || null
-          ]);
-        });
-
-        const ws = XLSX.utils.aoa_to_sheet(rows);
-        ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 13 } }];
-        ws['!cols'] = [{wch:6},{wch:16},{wch:10},{wch:10},{wch:10},{wch:8},{wch:8},{wch:12},{wch:12},{wch:14},{wch:12},{wch:10},{wch:18},{wch:22}];
-        return ws;
+      const makePaySection = (title, items, idxPrefix) => {
+        const bgRows = items.map(r => [r.rank, r.name, r.shortage, r.rate, r.base, r.actual]);
+        const lnRows = items.map(r => [r.bank, r.acct, r.note]);
+        return `
+          ${makeBlock(`${title} - B~G열 (직급~실적시간)`, bgHeaders, bgRows, `${idxPrefix}-bg`)}
+          ${makeBlock(`${title} - L~N열 (은행~비고)`, lnHeaders, lnRows, `${idxPrefix}-ln`)}
+        `;
       };
 
-      const generalList = list.filter(r => !r.isSpecialImgi);
-      const specialList = list.filter(r => r.isSpecialImgi);
+      let html = makeBlock('시트1 (A~I열 전체 데이터)', s1Headers, s1Rows, 's1');
+      if (gen.length) html += makePaySection('시트2 [지급내역(1.일반직,일반임기제)]', gen, 's2');
+      if (imgi.length) html += makePaySection('시트3 [(2.임기제)]', imgi, 's3');
 
-      if (generalList.length) {
-        const title1 = `${meta.year}년 ${meta.month}월 시간외근무수당 지급내역(일반직, 일반임기제)`;
-        XLSX.utils.book_append_sheet(wb, buildPaySheet(title1, generalList), '지급내역(1.일반직,일반임기제)');
-      }
-      if (specialList.length) {
-        const title2 = `${meta.year}년 ${meta.month}월 시간외근무수당 지급내역(시선제임기제,한시임기제,전문임기제)`;
-        XLSX.utils.book_append_sheet(wb, buildPaySheet(title2, specialList), '(2.임기제)');
-      }
+      document.getElementById('sheetBlocks').innerHTML = html || '<p>해당 구분 대상자가 없습니다.</p>';
+    }
 
-      XLSX.writeFile(wb, `1.부서별인사랑파일 (${meta.year}년 ${meta.month}월, ${group}).xlsx`);
+    function makeBlock(title, headers, rows, key) {
+      const tsv = rows.map(r => r.join('\t')).join('\n');
+      window.__TSV = window.__TSV || {};
+      window.__TSV[key] = tsv;
+
+      const ths = headers.map(h => `<th>${h}</th>`).join('');
+      const trs = rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+
+      return `
+        <div class="blk">
+          <div class="blk-head">
+            <b>${title} (${rows.length}행)</b>
+            <div>
+              <span class="copy-msg" id="msg-${key}"></span>
+              <button type="button" class="btn" onclick="copyTsv('${key}')">전체복사</button>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr>${ths}</tr></thead>
+              <tbody>${trs}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function copyTsv(key) {
+      const text = (window.__TSV && window.__TSV[key]) || '';
+      navigator.clipboard.writeText(text).then(() => {
+        const el = document.getElementById(`msg-${key}`);
+        el.textContent = '복사됨! ';
+        setTimeout(() => { el.textContent = ''; }, 1500);
+      });
+    }
+
+    function downloadMasterTemplate() {
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet([
+        ['성명', '고유식별번호', '직급', '구분', '은행', '계좌번호', '정산대상'],
+        ['홍길동', 'A0101234', '7급', '전입', '기업', '010-1234-5678', '포함'],
+        ['김철수', 'B0205678', '6급', '파견', '농협', '302-1234-5678-91', '포함']
+      ]);
+      XLSX.utils.book_append_sheet(wb, ws, '직원계좌마스터');
+      XLSX.writeFile(wb, '직원계좌_마스터_서식.xlsx');
     }
   </script>
 </body>
