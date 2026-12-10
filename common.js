@@ -1,6 +1,6 @@
 const MENUS = [
   { id: 'home', name: '홈', url: 'index.html' },
-  { id: 'overtime', name: '초과근무 정산', url: 'overtime.html' },
+  { id: 'overtime', name: '초과근무 정산', url: 'overtime-settlement.html' },
   { id: 'meal', name: '급량비 계산', url: 'meal.html' },
   { id: 'travel', name: '출장여비 정산', url: 'travel.html' }
 ];
