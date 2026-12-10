@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>초과근무 정산 - 서무 업무 지원 포탈</title>
   <link rel="stylesheet" href="./style.css">
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"
+          onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';"></script>
   <style>
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
-    .badge { padding: 2px 8px; border-radius: 4px; font-size: 12px; background: #e2e8f0; white-space: nowrap; }
-    .badge.ok { background: #dcfce7; color: #166534; }
-    .badge.err { background: #fee2e2; color: #991b1b; }
+    .badge { padding: 3px 8px; border-radius: 4px; font-size: 12px; background: #e2e8f0; white-space: nowrap; }
+    .badge.ok { background: #dcfce7; color: #166534; font-weight: 600; }
+    .badge.err { background: #fee2e2; color: #991b1b; font-weight: 600; }
     .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
     .tab { padding: 6px 12px; border: 1px solid var(--border); background: #fff; border-radius: 4px; cursor: pointer; font-weight: 600; }
     .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
@@ -86,6 +87,12 @@
       box.textContent = msg;
     }
 
+    function setBadge(id, text, cls) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = `badge ${cls || ''}`;
+    }
+
     document.getElementById('masterFile').addEventListener('change', e => {
       const f = e.target.files[0];
       e.target.value = '';
@@ -98,13 +105,22 @@
       loadFile(f, 'o');
     });
 
+    function normalizeRows(rows) {
+      return rows.map(r => {
+        const obj = {};
+        Object.keys(r).forEach(k => { obj[k.trim()] = r[k]; });
+        return obj;
+      });
+    }
+
     function loadFile(file, kind) {
       if (!file) return;
       const badgeId = kind === 'm' ? 'masterStatus' : 'overtimeStatus';
+      setBadge(badgeId, '읽는 중...', '');
 
       if (typeof XLSX === 'undefined') {
-        setBadge(badgeId, '라이브러리 오류', 'err');
-        showErr('엑셀 처리 라이브러리(XLSX)를 불러오지 못했어. 새로고침하거나 네트워크/광고차단기를 확인해 봐.');
+        setBadge(badgeId, '라이브러리 실패', 'err');
+        showErr('엑셀 파싱 라이브러리가 로드되지 않았어. 새로고침(Ctrl+Shift+R) 후 다시 시도해 봐.');
         return;
       }
 
@@ -112,38 +128,32 @@
       reader.onload = ev => {
         try {
           const data = new Uint8Array(ev.target.result);
-          const wb = XLSX.read(data, { type: 'array', raw: false });
+          const wb = XLSX.read(data, { type: 'array' });
           const sheetName = wb.SheetNames[0];
           if (!sheetName) throw new Error('시트를 찾을 수 없습니다.');
 
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
-          if (!rows.length) throw new Error('읽어온 데이터가 비어 있습니다.');
+          const rows = normalizeRows(XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' }));
+          if (!rows.length) throw new Error('데이터 행이 비어 있습니다.');
 
           if (kind === 'm') {
             masterRows = rows;
-            setBadge(badgeId, `완료 (${rows.length})`, 'ok');
+            setBadge(badgeId, `완료 (${rows.length}명)`, 'ok');
           } else {
             overtimeRows = rows;
-            setBadge(badgeId, `완료 (${rows.length})`, 'ok');
+            setBadge(badgeId, `완료 (${rows.length}건)`, 'ok');
           }
 
           calcAll();
         } catch (err) {
           setBadge(badgeId, '오류', 'err');
-          showErr(`${file.name} 읽기 실패: ${err.message}`);
+          showErr(`${file.name} 처리 실패: ${err.message}`);
         }
       };
       reader.onerror = () => {
         setBadge(badgeId, '읽기 실패', 'err');
-        showErr(`${file.name} 파일을 읽는 중 오류가 발생했어.`);
+        showErr(`${file.name} 파일을 읽을 수 없어.`);
       };
       reader.readAsArrayBuffer(file);
-    }
-
-    function setBadge(id, text, cls) {
-      const el = document.getElementById(id);
-      el.textContent = text;
-      el.className = `badge ${cls || ''}`;
     }
 
     function num(v) {
@@ -245,57 +255,4 @@
 
       let html = makeBlock('시트1 (A~I열 전체 데이터)', s1Headers, s1Rows, 's1');
       if (gen.length) html += makePaySection('시트2 [지급내역(1.일반직,일반임기제)]', gen, 's2');
-      if (imgi.length) html += makePaySection('시트3 [(2.임기제)]', imgi, 's3');
-
-      document.getElementById('sheetBlocks').innerHTML = html || '<p>해당 구분 대상자가 없습니다.</p>';
-    }
-
-    function makeBlock(title, headers, rows, key) {
-      const tsv = rows.map(r => r.join('\t')).join('\n');
-      window.__TSV = window.__TSV || {};
-      window.__TSV[key] = tsv;
-
-      const ths = headers.map(h => `<th>${h}</th>`).join('');
-      const trs = rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
-
-      return `
-        <div class="blk">
-          <div class="blk-head">
-            <b>${title} (${rows.length}행)</b>
-            <div>
-              <span class="copy-msg" id="msg-${key}"></span>
-              <button type="button" class="btn" onclick="copyTsv('${key}')">전체복사</button>
-            </div>
-          </div>
-          <div style="overflow-x:auto;">
-            <table>
-              <thead><tr>${ths}</tr></thead>
-              <tbody>${trs}</tbody>
-            </table>
-          </div>
-        </div>
-      `;
-    }
-
-    function copyTsv(key) {
-      const text = (window.__TSV && window.__TSV[key]) || '';
-      navigator.clipboard.writeText(text).then(() => {
-        const el = document.getElementById(`msg-${key}`);
-        el.textContent = '복사됨! ';
-        setTimeout(() => { el.textContent = ''; }, 1500);
-      });
-    }
-
-    function downloadMasterTemplate() {
-      const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.aoa_to_sheet([
-        ['성명', '고유식별번호', '직급', '구분', '은행', '계좌번호', '정산대상'],
-        ['홍길동', 'A0101234', '7급', '전입', '기업', '010-1234-5678', '포함'],
-        ['김철수', 'B0205678', '6급', '파견', '농협', '302-1234-5678-91', '포함']
-      ]);
-      XLSX.utils.book_append_sheet(wb, ws, '직원계좌마스터');
-      XLSX.writeFile(wb, '직원계좌_마스터_서식.xlsx');
-    }
-  </script>
-</body>
-</html>
+      if (imgi
