@@ -3,214 +3,32 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="robots" content="noindex, nofollow">
-  <title>서무업무 지원 포털</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
+  <title>서무 업무 지원 포탈</title>
   <link rel="stylesheet" href="style.css">
-  <style>
-    .portal-header {
-      margin: 12px 0 28px;
-    }
-    .portal-header h1 {
-      margin: 0 0 6px;
-      font-size: 1.55rem;
-      font-weight: 800;
-      color: var(--text-main);
-      letter-spacing: -0.02em;
-    }
-    .portal-header p {
-      margin: 0;
-      font-size: 0.92rem;
-      color: var(--text-muted);
-    }
-    .portal-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 20px;
-    }
-    .menu-card {
-      background: #ffffff;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 28px 26px;
-      min-height: 220px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      box-shadow: var(--shadow-sm);
-      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
-      text-decoration: none;
-      color: inherit;
-    }
-    .menu-card:hover {
-      transform: translateY(-3px);
-      border-color: #93c5fd;
-      box-shadow: 0 10px 22px rgba(15, 23, 42, 0.06);
-    }
-    .menu-num {
-      display: inline-block;
-      font-size: 0.76rem;
-      font-weight: 800;
-      color: var(--primary);
-      background: var(--primary-soft);
-      padding: 3px 9px;
-      border-radius: 999px;
-      margin-bottom: 14px;
-    }
-    .menu-card h3 {
-      margin: 0 0 10px;
-      font-size: 1.24rem;
-      font-weight: 800;
-      color: var(--text-main);
-      letter-spacing: -0.01em;
-    }
-    .menu-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .menu-tag {
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      background: var(--bg-subtle);
-      padding: 4px 9px;
-      border-radius: 6px;
-    }
-    .menu-card-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-top: 24px;
-      padding-top: 14px;
-      border-top: 1px solid var(--border);
-      font-size: 0.88rem;
-      font-weight: 700;
-      color: var(--primary);
-    }
-    .portal-footer {
-      margin-top: 40px;
-      text-align: center;
-      font-size: 0.82rem;
-      color: var(--text-muted);
-    }
-    /* 메인 메뉴 카드 3개 호버 시 딥 블루 그라데이션 및 흰색 텍스트 반전 */
-.menu-card,
-.feature-card,
-.portal-card {
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-              box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-              background 0.24s ease,
-              border-color 0.24s ease;
-}
-
-.menu-card:hover,
-.feature-card:hover,
-.portal-card:hover {
-  background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 55%, #2563eb 100%) !important;
-  border-color: #2563eb !important;
-  transform: translateY(-4px);
-  box-shadow: 0 14px 28px -6px rgba(30, 58, 138, 0.24),
-              0 4px 10px -2px rgba(37, 99, 235, 0.2);
-}
-
-.menu-card:hover h3,
-.menu-card:hover h4,
-.feature-card:hover h3,
-.feature-card:hover h4,
-.portal-card:hover h3,
-.portal-card:hover h4 {
-  color: #ffffff !important;
-}
-
-.menu-card:hover p,
-.feature-card:hover p,
-.portal-card:hover p {
-  color: rgba(255, 255, 255, 0.88) !important;
-}
-
-.menu-card:hover span,
-.feature-card:hover span,
-.portal-card:hover span {
-  color: #ffffff !important;
-  background: rgba(255, 255, 255, 0.16) !important;
-  border-color: rgba(255, 255, 255, 0.28) !important;
-}
-  </style>
 </head>
-<body>
-  <header>
-    <div class="nav-container">
-      <a href="index.html" class="brand">🏛️ 서무업무 지원 포털</a>
-      <nav class="nav-tabs">
-        <a href="index.html" class="nav-btn active">홈</a>
-        <a href="overtime-settlement.html" class="nav-btn">초과근무</a>
-        <a href="meal-expense.html" class="nav-btn">급량비</a>
-        <a href="local-travel.html" class="nav-btn">출장여비</a>
-      </nav>
-      <span class="security-tag">🔒 브라우저 저장 없음 · 100% 로컬 메모리 처리</span>
+<body data-page="home">
+  <div id="nav"></div>
+
+  <main class="wrap">
+    <div class="box">
+      <h2 style="margin-bottom: 6px;">초과근무 정산</h2>
+      <p style="color: #475569; margin-bottom: 12px;">복무 내역 기반 시간외근무수당 및 정액분 산출</p>
+      <a href="overtime.html" class="btn">바로가기</a>
     </div>
-  </header>
 
-  <main class="container">
-    <section class="portal-header">
-      <h1>서무업무 지원 포털</h1>
-      <p>인사랑 정산 변환 · 비례 배분 · e호조 서식 생성</p>
-    </section>
+    <div class="box">
+      <h2 style="margin-bottom: 6px;">급량비 계산</h2>
+      <p style="color: #475569; margin-bottom: 12px;">특근매식비 단가 한도 검증 및 집행 내역 집계</p>
+      <a href="meal.html" class="btn">바로가기</a>
+    </div>
 
-    <section class="portal-grid">
-      <a href="overtime-settlement.html" class="menu-card">
-        <div>
-          <span class="menu-num">01</span>
-          <h3>⏱️ 초과근무정산</h3>
-          <div class="menu-tags">
-            <span class="menu-tag">인사랑 내역 변환</span>
-            <span class="menu-tag">계좌 마스터</span>
-            <span class="menu-tag">시트별 복붙</span>
-          </div>
-        </div>
-        <div class="menu-card-footer">
-          <span>바로가기</span>
-          <span>→</span>
-        </div>
-      </a>
-
-      <a href="meal-expense.html" class="menu-card">
-        <div>
-          <span class="menu-num">02</span>
-          <h3>🍱 급량비</h3>
-          <div class="menu-tags">
-            <span class="menu-tag">대상자 자동 선정</span>
-            <span class="menu-tag">식당별 비례 배분</span>
-            <span class="menu-tag">e호조 서식</span>
-          </div>
-        </div>
-        <div class="menu-card-footer">
-          <span>바로가기</span>
-          <span>→</span>
-        </div>
-      </a>
-
-      <a href="local-travel.html" class="menu-card">
-        <div>
-          <span class="menu-num">03</span>
-          <h3>🚗 출장여비</h3>
-          <div class="menu-tags">
-            <span class="menu-tag">관내·관외 정산</span>
-            <span class="menu-tag">사전 여비 계산기</span>
-            <span class="menu-tag">결재 문구 생성</span>
-          </div>
-        </div>
-        <div class="menu-card-footer">
-          <span>바로가기</span>
-          <span>→</span>
-        </div>
-      </a>
-    </section>
-
-    <footer class="portal-footer">
-      로컬 메모리 전용 처리 · 서버 저장 없음
-    </footer>
+    <div class="box">
+      <h2 style="margin-bottom: 6px;">출장여비 정산</h2>
+      <p style="color: #475569; margin-bottom: 12px;">관내·관외 출장 구분에 따른 일비·식비·숙박비 정산</p>
+      <a href="travel.html" class="btn">바로가기</a>
+    </div>
   </main>
+
+  <script src="common.js"></script>
 </body>
 </html>
