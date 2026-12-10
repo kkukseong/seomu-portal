@@ -3,1410 +3,348 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="robots" content="noindex, nofollow">
-  <title>초과근무정산 - 서무업무 지원 포털</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
+  <title>초과근무 정산 - 서무 업무 지원 포탈</title>
   <link rel="stylesheet" href="style.css">
-  <script src="rates.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/xlsx-populate@1.21.0/browser/xlsx-populate.min.js"></script>
-  <script defer src="common.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
-    .engine-banner {
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
-      padding: 8px 14px; border-radius: 8px; background: #ecfdf5; border: 1px solid #a7f3d0;
-      color: #065f46; font-size: 0.85rem; font-weight: 600; margin-bottom: 14px;
-    }
-    .engine-banner.error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
-
-    .rate-panel { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
-    .rate-panel-actions {
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
-      margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1;
-    }
-    .rate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-top: 10px; }
-    .rate-item {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 8px; font-size: 0.83rem;
-    }
-    .rate-item span { font-weight: 600; color: #334155; white-space: nowrap; }
-    .rate-item input { width: 76px; padding: 3px 5px; border: 1px solid #cbd5e1; border-radius: 4px; text-align: right; font-size: 0.84rem; font-weight: 600; }
-
-    .filter-toolbar {
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
-      margin-bottom: 12px; padding: 10px 12px; background: #f1f5f9; border-radius: 8px;
-    }
-    .filter-toolbar input[type="text"], .filter-toolbar select {
-      padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; background: #fff;
-    }
-
-    .edit-table th.sticky-col-chk, .edit-table td.sticky-col-chk { width: 48px; min-width: 48px; }
-    .edit-table th.sticky-col-grp, .edit-table td.sticky-col-grp {
-      position: sticky; left: 48px; width: 82px; min-width: 82px; background: #fff; z-index: 1;
-    }
-    .edit-table thead th.sticky-col-grp { background: var(--bg-subtle); z-index: 4; }
-    .edit-table tbody tr:hover td.sticky-col-grp,
-    .edit-table tbody tr.row-excluded td.sticky-col-grp { background: #f8fafc; }
-
-    .edit-table select.grp-transfer { background: #eff6ff; border-color: #93c5fd; color: #1e40af; font-weight: 700; }
-    .edit-table select.grp-dispatch { background: #f0fdf4; border-color: #86efac; color: #166534; font-weight: 700; }
-    .edit-table input.leave-input { background: #fefce8; border-color: #facc15; font-weight: 700; text-align: right; color: #854d0e; }
-    .edit-table input.num-cell { text-align: right; font-variant-numeric: tabular-nums; }
-    .row-excluded { opacity: 0.48; background: #f8fafc; }
-
-    .badge-sheet2, .badge-sheet3 { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 0.78rem; font-weight: 700; }
-    .badge-sheet2 { background: #dbeafe; color: #1e40af; }
-    .badge-sheet3 { background: #fef3c7; color: #92400e; }
-
-    .radio-bar {
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
-      background: #f8fafc; border: 1.5px solid #93c5fd; border-radius: 10px; padding: 12px 16px; margin-bottom: 14px;
-    }
-    .radio-group, .copy-btn-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .radio-pill {
-      display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px;
-      border: 1.5px solid #cbd5e1; border-radius: 999px; background: #fff;
-      font-size: 0.9rem; font-weight: 700; color: #334155; cursor: pointer; transition: all 0.15s;
-    }
-    .radio-pill.active-transfer { border-color: #1d4ed8; background: #eff6ff; color: #1d4ed8; }
-    .radio-pill.active-dispatch { border-color: #15803d; background: #f0fdf4; color: #15803d; }
-
-    .calc-summary-strip {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px;
-      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px;
-    }
-    .calc-stat-box { display: flex; flex-direction: column; gap: 2px; }
-    .calc-stat-box .lbl { font-size: 0.79rem; font-weight: 600; color: #64748b; }
-    .calc-stat-box .val { font-size: 1.06rem; font-weight: 800; color: #0f172a; font-variant-numeric: tabular-nums; }
-    .calc-stat-box .val.primary { color: #1d4ed8; }
-
-    .sheet-tabs { display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 16px; }
-    .sheet-tab-btn {
-      padding: 9px 16px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155;
-      border-radius: 8px; font-size: 0.9rem; font-weight: 700; cursor: pointer; transition: all 0.15s;
-    }
-    .sheet-tab-btn.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
-
-    .col-highlight { background: #f0fdf4 !important; font-weight: 600; }
-    .col-muted { color: #64748b; background: #f8fafc; }
-    .bottom-save-bar {
-      display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 12px;
-      margin-top: 20px; padding-top: 16px; border-top: 1px solid #e2e8f0;
-    }
-    .modal-overlay {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
-      display: none; align-items: center; justify-content: center; z-index: 9999; padding: 16px;
-    }
-    .modal-box { background: #fff; border-radius: 12px; padding: 22px; width: 100%; max-width: 400px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2); }
-    .modal-box h3 { margin: 0 0 8px; font-size: 1.05rem; color: #0f172a; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #e2e8f0; }
+    .badge.ok { background: #dcfce7; color: #166534; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+    .tab { padding: 6px 14px; border: 1px solid var(--border); background: #fff; border-radius: 4px; cursor: pointer; font-weight: 600; }
+    .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .summary { display: flex; gap: 20px; background: #f1f5f9; padding: 10px 14px; border-radius: 4px; font-weight: 600; margin-bottom: 10px; }
+    @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
   </style>
 </head>
-<body>
-  <header>
-    <div class="nav-container">
-      <a href="index.html" class="brand">🏛️ 서무업무 지원 포털</a>
-      <nav class="nav-tabs">
-        <a href="index.html" class="nav-btn">홈</a>
-        <a href="overtime-settlement.html" class="nav-btn active">초과근무</a>
-        <a href="meal-expense.html" class="nav-btn">급량비</a>
-        <a href="local-travel.html" class="nav-btn">출장여비</a>
-      </nav>
-      <span class="security-tag">🔒 브라우저 저장 없음 · 100% 로컬 메모리 처리</span>
-    </div>
-  </header>
+<body data-page="overtime">
+  <div id="nav"></div>
 
-  <main class="container">
-    <section class="page-title-box">
-      <div class="page-title-row">
-        <div>
-          <h2 id="page-main-title">⏱️ 초과근무수당 정산 내역 변환</h2>
-          <p><strong>직원 계좌 마스터</strong>와 인사랑 <strong>초과근무정산내역</strong>을 결합해 시트별 복붙 데이터 및 엑셀 파일을 생성합니다.</p>
+  <main class="wrap">
+    <!-- 1. 파일 업로드 및 서식 다운로드 -->
+    <div class="grid-2">
+      <div class="box">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h3>1. 직원계좌 마스터파일</h3>
+          <button type="button" class="btn btn-sub" onclick="downloadMasterTemplate()">서식 다운로드</button>
         </div>
-        <div class="dispatch-toggle-card" title="부서 내 파견 인원 구분 사용 여부를 전환합니다">
-          <span class="dispatch-toggle-title">파견 여부</span>
-          <span class="dispatch-divider"></span>
-          <span id="dispatch-opt-no" class="dispatch-opt active" onclick="setDispatchMode('NO')">없음</span>
-          <label class="toggle-switch">
-            <input type="checkbox" id="dispatch-mode-toggle" onchange="setDispatchMode(this.checked ? 'YES' : 'NO')">
-            <span class="toggle-slider"></span>
-          </label>
-          <span id="dispatch-opt-yes" class="dispatch-opt" onclick="setDispatchMode('YES')">있음</span>
+        <p style="color:#64748b; font-size:13px; margin-top:4px;">전입/파견 구분, 은행, 계좌번호, 정산대상(포함/제외) 기준 파일</p>
+        <div class="row">
+          <input type="file" id="masterFile" accept=".xlsx,.xls">
+          <span id="masterStatus" class="badge">미업로드</span>
         </div>
       </div>
-    </section>
 
-    <div id="engine-status-banner" class="engine-banner">
-      <span id="engine-status-text">⏳ 스크립트 초기화 중...</span>
-      <span id="rates-source-badge" style="font-size:0.8rem; opacity:0.85;">단가 설정 확인 중</span>
+      <div class="box">
+        <h3>2. 초과근무정산내역 (새올 출력물)</h3>
+        <p style="color:#64748b; font-size:13px; margin-top:4px;">복무시스템에서 내려받은 월별 초과근무정산내역 파일</p>
+        <div class="row">
+          <input type="file" id="overtimeFile" accept=".xlsx,.xls">
+          <span id="overtimeStatus" class="badge">미업로드</span>
+        </div>
+      </div>
     </div>
 
-    <!-- 1. 마스터 관리 및 초과근무정산내역 업로드 -->
-    <section class="card">
-      <div class="card-header">
-        <h3>1. 마스터 관리 및 초과근무정산내역 업로드</h3>
+    <!-- 2. 정산 실행 및 다운로드 -->
+    <div class="box" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div>
+        <strong>정산 결과 다운로드 (부서별인사랑파일 서식)</strong>
+        <span id="periodInfo" style="color:#64748b; font-size:13px; margin-left:8px;"></span>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn" id="btnDownJeon" onclick="downloadResult('전입')" disabled>전입 파일 다운로드</button>
+        <button type="button" class="btn" id="btnDownPa" onclick="downloadResult('파견')" disabled>파견 파일 다운로드</button>
+      </div>
+    </div>
+
+    <!-- 3. 미리보기 영역 -->
+    <div class="box" id="previewBox" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div class="tabs">
+          <button type="button" class="tab active" onclick="switchTab('전입', this)">전입 직원 (<span id="cntJeon">0</span>명)</button>
+          <button type="button" class="tab" onclick="switchTab('파견', this)">파견 직원 (<span id="cntPa">0</span>명)</button>
+        </div>
+        <div style="font-size:12px; color:#64748b;">* 시간외 단가: 5급 16,053 / 6급·나급 13,692 / 7급·다급 12,368 / 8급 12,113 / 9급 10,949원</div>
       </div>
 
-      <div class="upload-grid">
-        <div id="master-upload-box" class="upload-box">
-          <div>
-            <h4>📒 ① 마스터 관리</h4>
-            <p>새 마스터 양식을 내려받거나, 기존 마스터·인사랑 파일을 올려 불러오세요.</p>
-          </div>
-          <div>
-            <div class="upload-btn-row">
-              <button type="button" class="file-label-btn" onclick="downloadEmpMasterExcel()">📄 마스터 받기</button>
-              <input type="file" id="emp-master-input" class="visually-hidden-file" accept=".xls,.xlsx">
-              <label for="emp-master-input" class="file-label-btn">📂 마스터 불러오기</label>
-            </div>
-            <div id="master-file-status" style="display:none;" class="status-pill"></div>
-          </div>
-        </div>
+      <div class="summary" id="summaryBar"></div>
 
-        <div id="raw-upload-box" class="upload-box">
-          <div>
-            <h4>📂 ② 초과근무정산내역 업로드</h4>
-            <p>인사랑 정산내역 파일을 선택하거나, <strong>이 점선 박스 위로 끌어다 놓으세요.</strong></p>
-          </div>
-          <div>
-            <div class="upload-btn-row">
-              <input type="file" id="raw-overtime-input" class="visually-hidden-file" accept=".xls,.xlsx">
-              <label for="raw-overtime-input" class="file-label-btn">📂 정산내역 파일 선택</label>
-            </div>
-            <div id="raw-file-status" style="display:none;" class="status-pill"></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 2. 정산 대상 검토 및 초과근무연가전환 입력 -->
-    <section id="review-section" class="card" style="display:none;">
-      <div class="card-header">
-        <h3 id="review-section-title">2. 정산 대상 검토 · 초과근무연가전환 입력</h3>
-        <span id="period-summary-tag" style="font-size:0.88rem; font-weight:700; color:#1e40af;"></span>
-      </div>
-
-      <details class="rate-panel">
-        <summary style="cursor:pointer; font-weight:700; font-size:0.9rem; color:#1e293b;">
-          ⚙️ 직급별 시간외수당 단가 설정 확인·수정 (<code>rates.js</code> 연동)
-        </summary>
-        <div class="rate-grid" id="unit-rate-grid"></div>
-        <div class="rate-panel-actions">
-          <span style="font-size:0.82rem; color:#475569;">
-            💡 매년 1월 단가 개정 시 위 숫자를 고친 뒤 오른쪽 버튼을 눌러 <code>rates.js</code> 파일에 붙여넣으세요.
-          </span>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="copyRatesJsCode(this)">📋 rates.js 코드 복사</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="downloadRatesJsFile()">💾 rates.js 파일 받기</button>
-          </div>
-        </div>
-      </details>
-
-      <div class="filter-toolbar">
-        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-          <select id="dept-filter" onchange="renderReviewTable()">
-            <option value="ALL">전체 부서 보기</option>
-          </select>
-          <select id="group-filter" style="display:none;" onchange="renderReviewTable()">
-            <option value="ALL">전입 + 파견 전체</option>
-            <option value="전입">전입 직원만</option>
-            <option value="파견">파견 직원만</option>
-          </select>
-          <select id="check-filter" onchange="renderReviewTable()">
-            <option value="ALL">포함 + 제외 전체</option>
-            <option value="CHECKED">정산 포함 인원만</option>
-            <option value="UNCHECKED">제외 인원만</option>
-          </select>
-          <input type="text" id="name-search-input" placeholder="성명 또는 식별번호 검색" oninput="renderReviewTable()" style="width:165px;">
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-          <span style="font-size:0.86rem; color:#334155;">정산 대상: <strong id="selected-count-label" style="color:#1d4ed8;">총 0명</strong></span>
-          <button type="button" class="btn btn-secondary btn-sm" id="privacy-mask-btn" onclick="togglePrivacyMask()">🔒 식별·계좌 가리기</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="add-emp-btn" onclick="addManualEmployeeRow()">+ 대상 인원 추가</button>
-        </div>
-      </div>
-
-      <div style="font-size:0.84rem; color:#475569; margin-bottom:10px; line-height:1.5;">
-        💡 <strong>실적시간 자동 산식:</strong> <code>min(57, 인정시간) - 초과근무연가전환</code> (예: 인정 66시간 · 연가전환 4시간 → 57 - 4 = <strong>53시간</strong>, 비고에 <code>초과근무연가전환 4시간</code> 자동 기재)
-      </div>
-
-      <datalist id="bank-name-suggestions">
-        <option value="농협"></option><option value="기업"></option><option value="국민"></option>
-        <option value="신한"></option><option value="우리"></option><option value="하나"></option>
-        <option value="카카오"></option><option value="토스"></option><option value="케이"></option>
-        <option value="우체국"></option><option value="새마을금고"></option><option value="신협"></option>
-        <option value="수협"></option><option value="SC제일"></option>
-      </datalist>
-
-      <div style="overflow-x:auto; max-height:540px;">
-        <table class="data-table edit-table">
+      <div style="overflow-x:auto;">
+        <table>
           <thead>
             <tr>
-              <th class="sticky-col-chk" style="text-align:center;">
-                <input type="checkbox" id="toggle-all-chk" checked onchange="toggleAllVisible(this.checked)" title="현재 표시된 행 전체 선택/해제">
-              </th>
-              <th id="th-dispatch-group" class="sticky-col-grp" style="text-align:center; display:none;">전입/파견</th>
-              <th style="width:90px; text-align:center;">시트구분</th>
-              <th style="min-width:118px;">출력 직급</th>
-              <th class="sticky-col-name" style="min-width:78px;">성명</th>
-              <th style="min-width:96px;">고유식별번호</th>
-              <th style="width:64px; text-align:right;">실출근</th>
-              <th style="width:72px; text-align:right;">출근미달</th>
-              <th style="width:68px; text-align:right;">인정(h)</th>
-              <th style="width:84px; text-align:right; background:#fef9c3;">연가전환(h)</th>
-              <th style="width:78px; text-align:right;">실적시간</th>
-              <th style="min-width:86px;">은행</th>
-              <th style="min-width:162px;">계좌번호</th>
-              <th style="min-width:162px;">비고</th>
+              <th>연번</th>
+              <th>직급</th>
+              <th>성명</th>
+              <th>고유식별번호</th>
+              <th>미달일수</th>
+              <th>단가</th>
+              <th>기본</th>
+              <th>실적</th>
+              <th>기본금액</th>
+              <th>실적금액</th>
+              <th>합계금액</th>
+              <th>은행</th>
+              <th>계좌번호</th>
+              <th>비고</th>
             </tr>
           </thead>
-          <tbody id="review-tbody"></tbody>
+          <tbody id="previewBody"></tbody>
         </table>
       </div>
-
-      <div style="display:flex; justify-content:center; margin-top:18px;">
-        <button type="button" class="btn btn-primary" style="padding:12px 28px; font-size:1rem; font-weight:700;" onclick="generateSettlementOutputs()">
-          ✅ 시트1 · 시트2 · 시트3 복붙용 결과 산출하기
-        </button>
-      </div>
-    </section>
-
-    <!-- 3. 시트별 복붙 전용 출력 및 저장 영역 -->
-    <section id="output-section" class="card" style="display:none;">
-      <div class="card-header">
-        <h3 id="output-section-title">3. 부서별인사랑파일 붙여넣기 및 파일 저장</h3>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()">🖨️ 현재 화면 인쇄</button>
-      </div>
-
-      <div class="radio-bar">
-        <div class="radio-group" id="top-dispatch-radio-group" style="display:none;">
-          <span style="font-size:0.92rem; font-weight:700; color:#0f172a;">📌 출력 및 저장 대상 선택:</span>
-          <label class="radio-pill active-transfer" id="pill-top-transfer">
-            <input type="radio" name="target-group-top" value="전입" checked onchange="setSelectedOutputGroup('전입')">
-            전입 직원 (<span id="radio-cnt-transfer">0</span>명)
-          </label>
-          <label class="radio-pill" id="pill-top-dispatch">
-            <input type="radio" name="target-group-top" value="파견" onchange="setSelectedOutputGroup('파견')">
-            파견 직원 (<span id="radio-cnt-dispatch">0</span>명)
-          </label>
-        </div>
-        <div id="no-dispatch-summary-badge" style="font-size:0.9rem; font-weight:700; color:#1e3a8a;">
-          📌 정산 대상 전체 (<span id="no-dispatch-total-cnt">0</span>명 · 파견 구분 없음)
-        </div>
-        <button type="button" class="btn btn-primary btn-sm" id="top-download-btn" onclick="downloadReferenceWorkbook()">
-          📥 엑셀 파일 다운로드 (.xlsx)
-        </button>
-      </div>
-
-      <div class="calc-summary-strip">
-        <div class="calc-stat-box"><span class="lbl">지급 대상 인원</span><span class="val" id="sum-out-people">0명</span></div>
-        <div class="calc-stat-box"><span class="lbl">실적시간 합계</span><span class="val" id="sum-out-hours">0시간</span></div>
-        <div class="calc-stat-box"><span class="lbl">기본금액 합계</span><span class="val" id="sum-out-base-amt">0원</span></div>
-        <div class="calc-stat-box"><span class="lbl">실적금액 합계</span><span class="val" id="sum-out-act-amt">0원</span></div>
-        <div class="calc-stat-box"><span class="lbl">예상 지급총액 (엑셀 수식 기준)</span><span class="val primary" id="sum-out-total-amt">0원</span></div>
-      </div>
-
-      <div id="validation-warn-box" class="validation-warn-box" style="display:none;"></div>
-
-      <div class="sheet-tabs">
-        <button type="button" class="sheet-tab-btn active" id="tab-btn-s1" onclick="switchSheetTab('s1')">1. 시트1 (Sheet1 · <span id="cnt-s1">0</span>명)</button>
-        <button type="button" class="sheet-tab-btn" id="tab-btn-s2" onclick="switchSheetTab('s2')">2. 시트2 (일반직·일반임기제 · <span id="cnt-s2">0</span>명)</button>
-        <button type="button" class="sheet-tab-btn" id="tab-btn-s3" onclick="switchSheetTab('s3')">3. 시트3 (시간선택제임기제 · <span id="cnt-s3">0</span>명)</button>
-      </div>
-
-      <!-- 탭 1: 시트1 -->
-      <div id="panel-s1">
-        <div class="copy-action-bar">
-          <div style="font-size:0.88rem; color:#1e3a8a;">
-            <strong>시트1 (A4 셀 기준):</strong> 서식을 건드리지 않고 필요한 열만 복사해 엑셀에 바로 <code>Ctrl+V</code> 하세요.
-          </div>
-          <div class="copy-btn-group">
-            <button type="button" class="btn btn-primary btn-sm" onclick="copySheetCols('s1', 'ABC', this)">📋 A~C열 복사 (성명·고유식별번호·출근미달일수)</button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="copySheetCols('s1', 'E', this)">📋 E열 복사 (실적시간만)</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="copySheetCols('s1', 'ABCDE', this)">📋 A~E열 전체 복사 (기본시간 10 포함)</button>
-          </div>
-        </div>
-        <div style="overflow-x:auto;">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th style="width:54px; text-align:center;">행</th>
-                <th>A: 성명</th>
-                <th>B: 고유식별번호</th>
-                <th style="text-align:center;">C: 출근미달일수</th>
-                <th class="col-muted" style="text-align:center;">D: 기본시간(참고)</th>
-                <th style="text-align:right;">E: 실적시간</th>
-              </tr>
-            </thead>
-            <tbody id="out-s1-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- 탭 2: 시트2 -->
-      <div id="panel-s2" style="display:none;">
-        <div class="copy-action-bar">
-          <div style="font-size:0.88rem; color:#1e3a8a;">
-            <strong>시트2 지급내역(1.일반직,일반임기제):</strong> <code>B4</code>에 직급~단가, <code>G4</code>에 실적시간, <code>L4</code>에 은행~비고를 붙여넣으세요.
-          </div>
-          <div class="copy-btn-group">
-            <button type="button" class="btn btn-primary btn-sm" onclick="copySheetCols('s2', 'BCDE', this)">📋 B~E열 복사 (직급·성명·출근미달일수·단가)</button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="copySheetCols('s2', 'G', this)">📋 G열 복사 (실적시간만)</button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="copySheetCols('s2', 'LMN', this)">📋 L~N열 복사 (은행·계좌번호·비고)</button>
-          </div>
-        </div>
-        <div style="overflow-x:auto;">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th style="width:54px; text-align:center;">연번</th>
-                <th>B: 직급</th>
-                <th>C: 성명</th>
-                <th style="text-align:center;">D: 15일중 출근미달일수</th>
-                <th style="text-align:right;">E: 단가</th>
-                <th style="text-align:right;">G: 실적시간</th>
-                <th>L: 은행</th>
-                <th>M: 계좌번호</th>
-                <th>N: 비고</th>
-              </tr>
-            </thead>
-            <tbody id="out-s2-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- 탭 3: 시트3 -->
-      <div id="panel-s3" style="display:none;">
-        <div class="copy-action-bar">
-          <div style="font-size:0.88rem; color:#1e3a8a;">
-            <strong>시트3 (2.임기제):</strong> <code>B4</code>에 직급~단가, <code>G4</code>에 실적시간, <code>L4</code>에 은행~비고를 붙여넣으세요.
-          </div>
-          <div class="copy-btn-group">
-            <button type="button" class="btn btn-primary btn-sm" onclick="copySheetCols('s3', 'BCDE', this)">📋 B~E열 복사 (직급·성명·출근미달일수·단가)</button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="copySheetCols('s3', 'G', this)">📋 G열 복사 (실적시간만)</button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="copySheetCols('s3', 'LMN', this)">📋 L~N열 복사 (은행·계좌번호·비고)</button>
-          </div>
-        </div>
-        <div style="overflow-x:auto;">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th style="width:54px; text-align:center;">연번</th>
-                <th>B: 직급</th>
-                <th>C: 성명</th>
-                <th style="text-align:center;">D: 15일중 출근미달일수</th>
-                <th style="text-align:right;">E: 단가</th>
-                <th class="col-muted" style="text-align:center;">F: 기본(참고)</th>
-                <th style="text-align:right;">G: 실적시간</th>
-                <th>L: 은행</th>
-                <th>M: 계좌번호</th>
-                <th>N: 비고</th>
-              </tr>
-            </thead>
-            <tbody id="out-s3-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="bottom-save-bar">
-        <div class="radio-group" id="bot-dispatch-radio-group" style="display:none;">
-          <span style="font-size:0.88rem; font-weight:600; color:#475569;">저장 구분:</span>
-          <label class="radio-pill active-transfer" id="pill-bot-transfer">
-            <input type="radio" name="target-group-bot" value="전입" checked onchange="setSelectedOutputGroup('전입')"> 전입
-          </label>
-          <label class="radio-pill" id="pill-bot-dispatch">
-            <input type="radio" name="target-group-bot" value="파견" onchange="setSelectedOutputGroup('파견')"> 파견
-          </label>
-        </div>
-        <button type="button" class="btn btn-primary" id="bot-download-btn" style="padding:10px 20px; font-weight:700;" onclick="downloadReferenceWorkbook()">
-          📥 부서별인사랑파일 다운로드 (.xlsx)
-        </button>
-      </div>
-    </section>
+    </div>
   </main>
 
-  <!-- 암호화 엑셀 비밀번호 모달 -->
-  <div id="pw-modal" class="modal-overlay">
-    <div class="modal-box">
-      <h3>🔒 암호화된 엑셀 파일</h3>
-      <p style="font-size:0.9rem; color:#475569; margin-bottom:12px;">
-        엑셀 파일에 설정된 비밀번호를 입력하면 브라우저 메모리에서만 복호화합니다.
-      </p>
-      <input type="password" id="excel-password-input" placeholder="비밀번호 입력" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box;" onkeydown="if(event.key==='Enter') submitExcelPassword()">
-      <div id="pw-modal-error" style="color:#dc2626; font-size:0.84rem; min-height:20px; margin-top:6px;"></div>
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
-        <button type="button" class="btn btn-secondary btn-sm" onclick="closePwModal()">취소</button>
-        <button type="button" class="btn btn-primary btn-sm" onclick="submitExcelPassword()">확인</button>
-      </div>
-    </div>
-  </div>
-
+  <script src="common.js"></script>
   <script>
-    const $ = (id) => document.getElementById(id);
-    const setVisible = (id, show, display = 'block') => { const el = $(id); if (el) el.style.display = show ? display : 'none'; };
+    let masterData = [];
+    let overtimeData = [];
+    let settled = { 전입: [], 파견: [] };
+    let meta = { year: '2026', month: '11', workDays: 21, ym: '202611' };
+    let currentTab = '전입';
 
-    window.addEventListener('error', (ev) => {
-      const banner = $('engine-status-banner');
-      if (banner) {
-        banner.classList.add('error');
-        $('engine-status-text').textContent = '⚠️ 스크립트 오류 감지: ' + (ev.message || '알 수 없는 오류');
-      }
-    });
-
-    const DEFAULT_UNIT_RATES = {
-      '5급': 16053, '일반임기제5급': 16053,
-      '6급': 13692, '일반임기제6급': 13692,
-      '7급': 12368, '일반임기제7급': 12368,
+    // 2026년 기준 직급별 시간외근무수당 단가 및 정렬 순서
+    const RATE_MAP = {
+      '5급': 16053,
+      '6급': 13692, '시선제임기제나급': 13692,
+      '7급': 12368, '일반임기제7급': 12368, '시선제임기제다급': 12368,
       '8급': 12113, '일반임기제8급': 12113,
-      '9급': 10949, '일반임기제9급': 10949,
-      '시선제임기제가급': 16053, '시선제임기제나급': 13692,
-      '시선제임기제다급': 12368, '시선제임기제라급': 12113, '시선제임기제마급': 10949
+      '9급': 10949, '일반임기제9급': 10949
     };
+    const RANK_ORDER = ['5급', '6급', '7급', '일반임기제7급', '8급', '일반임기제8급', '9급', '시선제임기제나급', '시선제임기제다급'];
 
-    const RANK_SORT_ORDER = {
-      '5급': 10, '일반임기제5급': 15, '6급': 20, '일반임기제6급': 25,
-      '7급': 30, '일반임기제7급': 35, '8급': 40, '일반임기제8급': 45,
-      '9급': 50, '일반임기제9급': 55,
-      '시선제임기제가급': 110, '시선제임기제나급': 120, '시선제임기제다급': 130,
-      '시선제임기제라급': 140, '시선제임기제마급': 150
-    };
+    document.getElementById('masterFile').addEventListener('change', e => readExcel(e.target.files[0], 'master'));
+    document.getElementById('overtimeFile').addEventListener('change', e => readExcel(e.target.files[0], 'overtime'));
 
-    const hasExternalRates = typeof window.OVERTIME_UNIT_RATES === 'object' && window.OVERTIME_UNIT_RATES !== null;
-    let unitRates = { ...(hasExternalRates ? window.OVERTIME_UNIT_RATES : DEFAULT_UNIT_RATES) };
-
-    let hasDispatchMode = 'NO';
-    let masterExplicitlyLoaded = false;
-    let isPrivacyMasked = false;
-    let employeeRecords = [];
-    let empMasterMap = new Map();
-    let loadedLegacyGroups = new Set();
-
-    let metaPeriod = '';
-    let metaWorkDays = 21;
-    let primaryDeptName = '의사담당관';
-    let selectedOutputGroup = '전입';
-
-    let finalSheets = { s1: [], s2: [], s3: [] };
-    let encryptedState = { buffer: null, purpose: null, fileName: '' };
-
-    function resolveUnitRate(rank, fallback = 12368) {
-      if (unitRates[rank] !== undefined) return unitRates[rank];
-      if (typeof rank === 'string' && rank.startsWith('일반임기제')) {
-        const base = rank.replace('일반임기제', '');
-        if (unitRates[base] !== undefined) return unitRates[base];
-      }
-      return fallback;
-    }
-
-    function initOvertimePage() {
-      renderUnitRateInputs();
-      bindUploadZone('raw-overtime-input', 'raw-upload-box', handleRawOvertimeFile);
-      bindUploadZone('emp-master-input', 'master-upload-box', handleEmpMasterFile);
-      applyDispatchModeUI();
-
-      $('engine-status-text').textContent = '🟢 초과근무정산 엔진 정상 작동 중 · 파일을 선택하거나 끌어다 놓으세요.';
-      $('rates-source-badge').textContent = hasExternalRates
-        ? '✅ 외부 단가파일(rates.js) 연동됨'
-        : 'ℹ️ 기본 단가 적용 중 (rates.js 생성 시 자동 연동)';
-    }
-
-    document.readyState === 'loading'
-      ? document.addEventListener('DOMContentLoaded', initOvertimePage)
-      : initOvertimePage();
-
-    function bindUploadZone(inputId, boxId, handler) {
-      const input = $(inputId);
-      const box = $(boxId);
-      if (input) {
-        input.addEventListener('change', function () {
-          if (this.files?.[0]) { handler(this.files[0]); this.value = ''; }
-        });
-      }
-      if (box) {
-        ['dragenter', 'dragover'].forEach(ev => box.addEventListener(ev, e => { e.preventDefault(); box.classList.add('dragover'); }));
-        ['dragleave', 'drop'].forEach(ev => box.addEventListener(ev, e => { e.preventDefault(); box.classList.remove('dragover'); }));
-        box.addEventListener('drop', e => { if (e.dataTransfer?.files?.[0]) handler(e.dataTransfer.files[0]); });
-      }
-    }
-
-    function setDispatchMode(mode) {
-      hasDispatchMode = mode === 'YES' ? 'YES' : 'NO';
-      applyDispatchModeUI();
-      if (employeeRecords.length > 0) renderReviewTable();
-      if ($('output-section').style.display !== 'none') refreshOutputView();
-    }
-
-    function applyDispatchModeUI() {
-      const isYes = hasDispatchMode === 'YES';
-      $('dispatch-mode-toggle').checked = isYes;
-      $('dispatch-opt-no').classList.toggle('active', !isYes);
-      $('dispatch-opt-yes').classList.toggle('active', isYes);
-
-      $('page-main-title').textContent = isYes
-        ? '⏱️ 초과근무수당 정산 내역 변환 (전입 · 파견 구분 지원)'
-        : '⏱️ 초과근무수당 정산 내역 변환';
-      $('review-section-title').textContent = isYes
-        ? '2. 정산 대상 검토 · 전입/파견 구분 · 초과근무연가전환 입력'
-        : '2. 정산 대상 검토 · 초과근무연가전환 입력';
-      $('output-section-title').textContent = isYes
-        ? '3. 부서별인사랑파일 붙여넣기 및 파일 저장 (전입 · 파견 선택)'
-        : '3. 부서별인사랑파일 붙여넣기 및 파일 저장';
-
-      if (!isYes) $('group-filter').value = 'ALL';
-      setVisible('group-filter', isYes, 'inline-block');
-      setVisible('th-dispatch-group', isYes, 'table-cell');
-      setVisible('top-dispatch-radio-group', isYes, 'flex');
-      setVisible('bot-dispatch-radio-group', isYes, 'flex');
-      setVisible('no-dispatch-summary-badge', !isYes, 'inline-block');
-
-      document.documentElement.style.setProperty('--name-col-left', isYes ? '130px' : '48px');
-      $('add-emp-btn').textContent = isYes ? '+ 전입·파견 인원 추가' : '+ 대상 인원 추가';
-      updateDownloadButtonsLabel();
-    }
-
-    function updateDownloadButtonsLabel() {
-      const tag = hasDispatchMode === 'YES' ? `[${selectedOutputGroup}] ` : '';
-      $('top-download-btn').textContent = `📥 ${tag}엑셀 파일 다운로드 (.xlsx)`;
-      $('bot-download-btn').textContent = `📥 ${tag}부서별인사랑파일 다운로드 (.xlsx)`;
-    }
-
-    function togglePrivacyMask() {
-      isPrivacyMasked = !isPrivacyMasked;
-      $('review-section').classList.toggle('privacy-masked', isPrivacyMasked);
-      $('output-section').classList.toggle('privacy-masked', isPrivacyMasked);
-      $('privacy-mask-btn').textContent = isPrivacyMasked ? '👁️ 식별·계좌 보이기' : '🔒 식별·계좌 가리기';
-    }
-
-    // 단가 관리
-    function renderUnitRateInputs() {
-      $('unit-rate-grid').innerHTML = Object.entries(unitRates).map(([rank, val]) => `
-        <div class="rate-item">
-          <span>${escapeHtml(rank)}</span>
-          <input type="number" value="${val}" step="1" onchange="onUnitRateChange('${escapeHtml(rank)}', this.value)">
-        </div>
-      `).join('');
-    }
-
-    function onUnitRateChange(rank, val) {
-      unitRates[rank] = Math.max(0, Number(val) || 0);
-      employeeRecords.forEach(emp => { if (emp.displayRank === rank) emp.unitPrice = unitRates[rank]; });
-      if ($('output-section').style.display !== 'none') refreshOutputView();
-    }
-
-    function buildRatesJsContent() {
-      const body = Object.entries(unitRates).map(([k, v]) => `  '${k}': ${Number(v) || 0}`).join(',\n');
-      return `// 직급별 시간외수당 단가 설정 파일\nwindow.OVERTIME_UNIT_RATES = {\n${body}\n};\n`;
-    }
-
-    function copyRatesJsCode(btnEl) {
-      copyTsvToClipboard(buildRatesJsContent(), btnEl, '✅ rates.js 코드 복사됨! 파일에 붙여넣으세요');
-    }
-
-    function downloadRatesJsFile() {
-      downloadBlob(new Blob([buildRatesJsContent()], { type: 'application/javascript;charset=utf-8' }), 'rates.js');
-    }
-
-    // 데이터 정규화
-    const normalizeEmpGroup = (v) => String(v || '').includes('파견') ? '파견' : '전입';
-
-    function classifyRawRank(rawRankStr) {
-      const s = String(rawRankStr || '').replace(/\s+/g, '').trim();
-      if (!s) return { sheetType: 'S2', displayRank: '7급' };
-
-      if (/시간선택제|시선제|한시임기제|전문임기제/.test(s)) {
-        const grade = ['가급', '나급', '다급', '라급', '마급'].find(g => s.includes(g));
-        return { sheetType: 'S3', displayRank: grade ? `시선제임기제${grade}` : s };
-      }
-
-      const isGenTerm = s.includes('일반임기제');
-      let grade = s;
-      if (/사무관|5급/.test(s)) grade = '5급';
-      else if (/주사보|7급/.test(s)) grade = '7급';
-      else if (/주사|6급/.test(s)) grade = '6급';
-      else if (/서기보|9급/.test(s)) grade = '9급';
-      else if (/서기|8급/.test(s)) grade = '8급';
-
-      return { sheetType: 'S2', displayRank: isGenTerm ? `일반임기제${grade}` : grade };
-    }
-
-    function normalizeBankName(rawBank) {
-      let b = String(rawBank || '').trim();
-      if (b.includes(':')) b = b.split(':')[1].trim();
-      b = b.replace(/(은행|뱅크)$/, '').trim();
-      return (b === '지역 농축협' || b === '농축협') ? '농협' : b;
-    }
-
-    // 엑셀 파싱 (XLSX 단일 엔진 + 암호화 감지)
-    function readExcelToSheets(buf) {
-      if (typeof XLSX === 'undefined') {
-        throw new Error('엑셀 처리 모듈(xlsx-js-style)이 로드되지 않았습니다.');
-      }
-      const u8 = new Uint8Array(buf);
-      const isOle2 = u8.length >= 4 && u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0;
-      try {
-        const wb = XLSX.read(u8, { type: 'array' });
-        const sheets = {};
-        wb.SheetNames.forEach(sn => {
-          sheets[sn] = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '' });
-        });
-        return sheets;
-      } catch (err) {
-        if (isOle2 || /password|encrypt/i.test(err.message || '')) {
-          throw new Error('ENCRYPTED_FILE');
-        }
-        throw err;
-      }
-    }
-
-    function openPwModal(buffer, purpose, fileName) {
-      encryptedState = { buffer, purpose, fileName: fileName || '' };
-      $('pw-modal-error').textContent = '';
-      $('excel-password-input').value = '';
-      setVisible('pw-modal', true, 'flex');
-      setTimeout(() => $('excel-password-input').focus(), 50);
-    }
-
-    function closePwModal() {
-      encryptedState = { buffer: null, purpose: null, fileName: '' };
-      setVisible('pw-modal', false);
-    }
-
-    async function submitExcelPassword() {
-      const pw = $('excel-password-input').value;
-      const errEl = $('pw-modal-error');
-      if (!pw) { errEl.textContent = '비밀번호를 입력해 주세요.'; return; }
-      if (typeof XlsxPopulate === 'undefined') {
-        errEl.textContent = '암호해제 모듈이 로드되지 않았습니다. 엑셀에서 암호 해제 후 올려주세요.';
-        return;
-      }
-      try {
-        const wb = await XlsxPopulate.fromDataAsync(encryptedState.buffer, { password: pw });
-        const { purpose, fileName } = encryptedState;
-        closePwModal();
-
-        const sheets = {};
-        wb.sheets().forEach(sh => { const ur = sh.usedRange(); sheets[sh.name()] = ur ? ur.value() : []; });
-        if (purpose === 'RAW') parseRawOvertimeRows(sheets[Object.keys(sheets)[0]] || []);
-        else if (purpose === 'MASTER') parseMasterWorkbookSheets(sheets, fileName);
-      } catch {
-        errEl.textContent = '비밀번호가 올바르지 않거나 파일을 열 수 없습니다.';
-        $('excel-password-input').select();
-      }
-    }
-
-    function showStatusPill(elId, text, isError = false) {
-      const el = $(elId);
-      if (!el) return;
-      el.style.display = 'inline-block';
-      el.className = isError ? 'status-pill error' : 'status-pill';
-      el.textContent = text;
-    }
-
-    function readUploadedExcel(file, statusId, purpose, onSuccess) {
+    function readExcel(file, type) {
       if (!file) return;
-      showStatusPill(statusId, `⏳ '${file.name}' 읽는 중...`);
       const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          onSuccess(readExcelToSheets(e.target.result), file.name);
-        } catch (err) {
-          if (err.message === 'ENCRYPTED_FILE') {
-            showStatusPill(statusId, '🔒 암호화된 파일입니다. 비밀번호를 입력해 주세요.');
-            openPwModal(e.target.result, purpose, file.name);
-          } else {
-            showStatusPill(statusId, '❌ 오류: ' + err.message, true);
-          }
+      reader.onload = ev => {
+        const wb = XLSX.read(ev.target.result, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+
+        if (type === 'master') {
+          masterData = rows;
+          const el = document.getElementById('masterStatus');
+          el.textContent = `완료 (${rows.length}명)`;
+          el.classList.add('ok');
+        } else {
+          overtimeData = rows;
+          const el = document.getElementById('overtimeStatus');
+          el.textContent = `완료 (${rows.length}건)`;
+          el.classList.add('ok');
         }
+        processSettlement();
       };
-      reader.onerror = () => showStatusPill(statusId, '❌ 파일을 읽을 수 없습니다.', true);
       reader.readAsArrayBuffer(file);
     }
 
-    // 1) 정산내역 파일 처리
-    function handleRawOvertimeFile(file) {
-      readUploadedExcel(file, 'raw-file-status', 'RAW', (sheets) => {
-        const names = Object.keys(sheets);
-        const target = names.find(n => n.includes('초과') || n.includes('정산')) || names[0];
-        parseRawOvertimeRows(sheets[target] || []);
+    function processSettlement() {
+      if (!masterData.length || !overtimeData.length) return;
+
+      // 실적연월 및 근무일수 추출
+      const sample = overtimeData.find(r => r['실적연월']) || overtimeData[0];
+      const ym = String(sample['실적연월'] || '202611').trim();
+      meta.ym = ym;
+      meta.year = ym.slice(0, 4);
+      meta.month = String(parseInt(ym.slice(4, 6), 10) || 11);
+      meta.workDays = Number(sample['근무일수']) || 21;
+
+      const otMap = new Map();
+      overtimeData.forEach(r => {
+        const id = String(r['고유식별번호'] || '').trim();
+        if (id) otMap.set(id, r);
       });
-    }
 
-    function parseRawOvertimeRows(rows) {
-      if (!Array.isArray(rows) || rows.length < 2) {
-        return showStatusPill('raw-file-status', '❌ 파일에 데이터가 없습니다.', true);
-      }
-      const headerIdx = rows.findIndex(r =>
-        Array.isArray(r) && r.some(c => String(c || '').trim() === '성명') && r.some(c => String(c || '').includes('식별'))
-      );
-      if (headerIdx === -1) {
-        return showStatusPill('raw-file-status', '❌ [성명] 및 [고유식별번호] 열을 찾지 못했습니다.', true);
-      }
+      settled = { 전입: [], 파견: [] };
 
-      metaPeriod = '';
-      metaWorkDays = 21;
+      masterData.forEach(m => {
+        if (String(m['정산대상'] || '').trim() !== '포함') return;
+        const group = String(m['구분'] || '').trim();
+        if (group !== '전입' && group !== '파견') return;
 
-      const headers = rows[headerIdx].map(h => String(h || '').replace(/\s+/g, '').trim());
-      const col = (keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
-      const idx = {
-        period: col(['실적연월']), id: col(['고유식별번호', '식별번호']), name: col(['성명']),
-        dept: col(['당시부서', '부서']), rank: col(['직급']), workDays: col(['근무일수']),
-        actualDays: col(['실제출근일수', '출근일수']), approved: col(['인정시간']), leaveConv: col(['연가전환시간', '연가전환'])
-      };
+        const id = String(m['고유식별번호'] || '').trim();
+        const name = String(m['성명'] || '').trim();
+        const rank = String(m['직급'] || '').trim();
+        const bank = String(m['은행'] || '').trim();
+        const account = String(m['계좌번호'] || '').trim();
+        const ot = otMap.get(id);
 
-      const parsed = [];
-      const deptSet = new Set();
-
-      for (let i = headerIdx + 1; i < rows.length; i++) {
-        const r = rows[i];
-        if (!Array.isArray(r)) continue;
-        const name = String(r[idx.name] || '').trim();
-        const empId = String(r[idx.id] || '').trim();
-        if (!name || name === '계' || name === '합계') continue;
-
-        const period = idx.period !== -1 ? String(r[idx.period] || '').replace(/[^0-9]/g, '') : '';
-        const dept = idx.dept !== -1 ? String(r[idx.dept] || '').trim() : primaryDeptName;
-        const rawRank = idx.rank !== -1 ? String(r[idx.rank] || '').trim() : '';
-        const workDays = idx.workDays !== -1 ? (Number(r[idx.workDays]) || 21) : 21;
-        const actualDays = idx.actualDays !== -1 ? Number(r[idx.actualDays]) : 15;
-        const approvedHours = idx.approved !== -1 ? (Number(r[idx.approved]) || 0) : 0;
-        const leaveConvHours = idx.leaveConv !== -1 ? (Number(r[idx.leaveConv]) || 0) : 0;
-
-        if (period && !metaPeriod) metaPeriod = period;
-        if (workDays) metaWorkDays = workDays;
-        if (dept) deptSet.add(dept);
-
-        const { sheetType, displayRank } = classifyRawRank(rawRank);
-        const master = findEmployeeInMaster(empId, name);
-        let defaultIncluded = true;
-        if (master && typeof master.included === 'boolean') defaultIncluded = master.included;
-        else if (hasDispatchMode === 'YES' && !masterExplicitlyLoaded) defaultIncluded = (dept === '의사담당관');
-
-        parsed.push({
-          uid: `${empId || name}_${i}`,
-          origOrder: i,
-          included: defaultIncluded,
-          empGroup: master?.empGroup || '전입',
-          dept, empId, name, rawRank, sheetType, displayRank,
-          unitPrice: resolveUnitRate(displayRank),
-          actualDays: isNaN(actualDays) ? 15 : actualDays,
-          shortageDays: (!isNaN(actualDays) && actualDays < 15) ? (15 - actualDays) : 0,
-          approvedHours,
-          leaveConvHours,
-          netActualHours: Math.max(0, Math.min(57, approvedHours) - leaveConvHours),
-          bank: master?.bank || '',
-          account: master?.account || '',
-          note: leaveConvHours > 0 ? `초과근무연가전환 ${leaveConvHours}시간` : '',
-          isManual: false
-        });
-      }
-
-      if (parsed.length === 0) return showStatusPill('raw-file-status', '❌ 파싱된 직원 데이터가 없습니다.', true);
-      if (deptSet.size > 0) primaryDeptName = deptSet.has('의사담당관') ? '의사담당관' : Array.from(deptSet)[0];
-
-      employeeRecords = parsed;
-      syncMasterOnlyEmployeesToRecords();
-      window.hasUnsavedPortalData = true;
-
-      $('dept-filter').innerHTML = `<option value="ALL">전체 부서 (${employeeRecords.length}명)</option>` +
-        Array.from(deptSet).map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
-
-      $('raw-upload-box').classList.add('loaded');
-      showStatusPill('raw-file-status', `✅ 총 ${employeeRecords.length}명 로드 완료 (${metaPeriod || '당월'} · ${hasDispatchMode === 'YES' ? '파견 있음' : '파견 없음'})`);
-
-      const pText = metaPeriod.length === 6 ? `${metaPeriod.slice(0, 4)}년 ${Number(metaPeriod.slice(4))}월` : (metaPeriod || '당월');
-      $('period-summary-tag').textContent = `📅 정산월: ${pText} · 근무일수: ${metaWorkDays}일`;
-
-      setVisible('output-section', false);
-      setVisible('review-section', true);
-      renderReviewTable();
-      $('review-section').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-
-    // 2) 마스터 파일 처리 및 내보내기
-    function findEmployeeInMaster(empId, name) {
-      return (empId && empMasterMap.get(`ID:${empId}`)) || (name && empMasterMap.get(`NAME:${name}`)) || null;
-    }
-
-    function getUniqueMasterEmployees() {
-      const list = [];
-      const seen = new Set();
-      empMasterMap.forEach(val => {
-        const key = `${val.id}|${val.name}`;
-        if (!seen.has(key)) { seen.add(key); list.push(val); }
-      });
-      return list;
-    }
-
-    function saveEmployeeToMasterMap(item) {
-      const name = String(item.name || '').trim();
-      const id = String(item.id || '').trim();
-      if (!name && !id) return;
-
-      const prev = findEmployeeInMaster(id, name) || {};
-      const merged = {
-        name: name || prev.name || '',
-        id: id || prev.id || '',
-        rank: item.rank ? String(item.rank).trim() : (prev.rank || ''),
-        empGroup: item.empGroup ? normalizeEmpGroup(item.empGroup) : (prev.empGroup || '전입'),
-        bank: item.bank ? normalizeBankName(item.bank) : (prev.bank || ''),
-        account: item.account ? String(item.account).trim() : (prev.account || ''),
-        included: typeof item.included === 'boolean' ? item.included : (prev.included ?? true)
-      };
-      if (merged.id) empMasterMap.set(`ID:${merged.id}`, merged);
-      if (merged.name) empMasterMap.set(`NAME:${merged.name}`, merged);
-    }
-
-    function syncMasterOnlyEmployeesToRecords() {
-      if (employeeRecords.length === 0) return 0;
-      let added = 0;
-      getUniqueMasterEmployees().forEach(m => {
-        const exists = employeeRecords.some(p => (m.id && p.empId === m.id) || (m.name && p.name === m.name));
-        if (!exists && m.included) {
-          const { sheetType, displayRank } = classifyRawRank(m.rank || '7급');
-          employeeRecords.push({
-            uid: `MASTER_${m.id || m.name}`, origOrder: 9000 + employeeRecords.length, included: true,
-            empGroup: hasDispatchMode === 'YES' ? (m.empGroup || '전입') : '전입',
-            dept: primaryDeptName, empId: m.id || '', name: m.name, rawRank: m.rank || displayRank,
-            sheetType, displayRank, unitPrice: resolveUnitRate(displayRank),
-            actualDays: 15, shortageDays: 0, approvedHours: 0, leaveConvHours: 0, netActualHours: 0,
-            bank: m.bank || '', account: m.account || '', note: '', isManual: true
-          });
-          added++;
-        }
-      });
-      return added;
-    }
-
-    function handleEmpMasterFile(file) {
-      readUploadedExcel(file, 'master-file-status', 'MASTER', (sheets, fileName) => {
-        parseMasterWorkbookSheets(sheets, fileName);
-      });
-    }
-
-    function parseMasterWorkbookSheets(sheetsObj, fileName) {
-      const sheetNames = Object.keys(sheetsObj);
-      const paySheets = sheetNames.filter(n => n.includes('지급내역') || n.includes('임기제'));
-      let count = 0;
-
-      if (sheetNames.includes('Sheet1') && paySheets.length > 0) {
-        masterExplicitlyLoaded = true;
-        const fileGroup = String(fileName || '').includes('파견') ? '파견' : '전입';
-        loadedLegacyGroups.add(fileGroup);
-
-        const idByName = {};
-        (sheetsObj['Sheet1'] || []).slice(3).forEach(r => {
-          const nm = String(r[0] || '').trim();
-          if (nm) idByName[nm] = String(r[1] || '').trim();
-        });
-
-        if (employeeRecords.length > 0 && hasDispatchMode === 'YES' && loadedLegacyGroups.size === 1) {
-          employeeRecords.forEach(emp => { if (!findEmployeeInMaster(emp.empId, emp.name)) emp.included = false; });
+        // 15일 미만 출근 시 미달일수 계산
+        let shortage = null;
+        if (ot && ot['실제출근일수'] !== '' && Number(ot['실제출근일수']) < 15) {
+          shortage = 15 - Number(ot['실제출근일수']);
         }
 
-        paySheets.forEach(sn => {
-          (sheetsObj[sn] || []).slice(3).forEach(r => {
-            const nm = String(r[2] || '').trim();
-            if (!nm || nm === '계') return;
-            saveEmployeeToMasterMap({
-              name: nm, id: idByName[nm] || '', rank: String(r[1] || '').trim(),
-              empGroup: hasDispatchMode === 'YES' ? fileGroup : '전입',
-              bank: normalizeBankName(r[11]), account: String(r[12] || '').trim(), included: true
-            });
-            count++;
-          });
+        // 인정시간 - 연가전환시간 (최대 57시간 상한)
+        const recognized = ot ? Number(ot['인정시간']) || 0 : 0;
+        const leaveConv = ot ? Number(ot['연가전환시간']) || 0 : 0;
+        const actualHours = Math.min(57, Math.max(0, recognized - leaveConv));
+        const rate = RATE_MAP[rank] || 12368;
+        const baseHours = 10;
+
+        // 금액 산출 (10원 미만 절사)
+        const baseFull = rate * baseHours;
+        const baseDeduct = shortage ? Math.floor(((baseFull * (shortage / 15)) / 10)) * 10 : 0;
+        const basePay = baseFull - baseDeduct;
+        const actualPay = Math.floor((rate * actualHours) / 10) * 10;
+        const note = leaveConv > 0 ? `초과근무연가전환 ${leaveConv}시간` : '';
+        const isSpecialImgi = rank.startsWith('시선제') || rank.startsWith('한시') || rank.startsWith('전문');
+
+        settled[group].push({
+          name, id, rank, bank, account, shortage, rate,
+          baseHours, actualHours, basePay, actualPay,
+          totalPay: basePay + actualPay, note, isSpecialImgi
         });
-      } else {
-        const target = sheetNames.find(n => /마스터|계좌|초과|정산/.test(n)) || sheetNames[0];
-        const rows = sheetsObj[target] || [];
-        const hIdx = Math.max(0, rows.findIndex(r => Array.isArray(r) && r.some(c => ['성명', '출장자명', '이름'].includes(String(c || '').trim()))));
-        const headers = (rows[hIdx] || []).map(h => String(h || '').trim());
-        const findCol = (keys) => headers.findIndex(h => keys.includes(h));
+      });
 
-        const c = {
-          name: findCol(['성명', '출장자명', '이름']), id: findCol(['고유식별번호', '식별번호']),
-          rank: findCol(['직급']), group: findCol(['구분', '소속구분', '전입/파견', '전입파견']),
-          bank: findCol(['은행', '은행명']), acct: findCol(['계좌번호', '계좌']), inc: findCol(['정산대상', '포함여부'])
-        };
-        if (c.name === -1) return showStatusPill('master-file-status', '❌ 파일에서 [성명] 열을 찾지 못했습니다.', true);
-
-        if (c.group !== -1 && hasDispatchMode === 'NO' && rows.slice(hIdx + 1).some(r => String(r?.[c.group] || '').includes('파견'))) {
-          hasDispatchMode = 'YES';
-          applyDispatchModeUI();
-        }
-        masterExplicitlyLoaded = (c.bank !== -1 || c.acct !== -1 || c.group !== -1 || c.inc !== -1);
-
-        rows.slice(hIdx + 1).forEach(r => {
-          if (!Array.isArray(r)) return;
-          const nm = String(r[c.name] || '').trim();
-          if (!nm || nm === '계' || nm === '합계') return;
-          const rawRank = c.rank !== -1 ? String(r[c.rank] || '').trim() : '';
-          const incRaw = c.inc !== -1 ? String(r[c.inc] || '').trim() : '';
-          saveEmployeeToMasterMap({
-            name: nm,
-            id: c.id !== -1 ? String(r[c.id] || '').trim() : '',
-            rank: rawRank ? classifyRawRank(rawRank).displayRank : '',
-            empGroup: c.group !== -1 ? normalizeEmpGroup(r[c.group]) : '전입',
-            bank: c.bank !== -1 ? normalizeBankName(r[c.bank]) : '',
-            account: c.acct !== -1 ? String(r[c.acct] || '').trim() : '',
-            included: !(incRaw === '제외' || incRaw === 'N')
-          });
-          count++;
+      // 직급 우선순위 정렬
+      ['전입', '파견'].forEach(g => {
+        settled[g].sort((a, b) => {
+          const ia = RANK_ORDER.indexOf(a.rank);
+          const ib = RANK_ORDER.indexOf(b.rank);
+          return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
         });
-      }
+      });
 
-      if (count === 0) return showStatusPill('master-file-status', '❌ 추출된 직원 정보가 없습니다.', true);
-      window.hasUnsavedPortalData = true;
-
-      let addedFromMaster = 0;
-      if (employeeRecords.length > 0) {
-        employeeRecords.forEach(emp => {
-          const m = findEmployeeInMaster(emp.empId, emp.name);
-          if (m) {
-            if (m.empGroup) emp.empGroup = m.empGroup;
-            if (m.bank) emp.bank = m.bank;
-            if (m.account) emp.account = m.account;
-            if (typeof m.included === 'boolean') emp.included = m.included;
-          }
-        });
-        addedFromMaster = syncMasterOnlyEmployeesToRecords();
-        if ($('dept-filter').options.length > 0) $('dept-filter').options[0].textContent = `전체 부서 (${employeeRecords.length}명)`;
-        renderReviewTable();
-        if ($('output-section').style.display !== 'none') refreshOutputView();
-      }
-
-      const all = getUniqueMasterEmployees();
-      const extra = addedFromMaster > 0 ? ` · 실적0h 기본대상 ${addedFromMaster}명 자동합류` : '';
-      $('master-upload-box').classList.add('loaded');
-      showStatusPill(
-        'master-file-status',
-        hasDispatchMode === 'YES'
-          ? `✅ 마스터 ${all.length}명 준비됨 (전입 ${all.filter(x => x.empGroup === '전입').length}명 · 파견 ${all.filter(x => x.empGroup === '파견').length}명${extra})`
-          : `✅ 마스터 ${all.length}명 준비됨 (파견 구분 없음${extra})`
-      );
+      document.getElementById('periodInfo').textContent = `(${meta.year}년 ${meta.month}월 / 근무일수 ${meta.workDays}일)`;
+      document.getElementById('cntJeon').textContent = settled['전입'].length;
+      document.getElementById('cntPa').textContent = settled['파견'].length;
+      document.getElementById('btnDownJeon').disabled = !settled['전입'].length;
+      document.getElementById('btnDownPa').disabled = !settled['파견'].length;
+      document.getElementById('previewBox').style.display = 'block';
+      renderPreview();
     }
 
-    function downloadEmpMasterExcel() {
-      employeeRecords.forEach(e => saveEmployeeToMasterMap({
-        name: e.name, id: e.empId, rank: e.displayRank, empGroup: e.empGroup, bank: e.bank, account: e.account, included: e.included
-      }));
+    function switchTab(group, btn) {
+      currentTab = group;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      renderPreview();
+    }
 
-      const list = getUniqueMasterEmployees();
-      const includeGrp = hasDispatchMode === 'YES' || list.some(x => x.empGroup === '파견');
-      if (list.length === 0) {
-        list.push(
-          { name: '홍길동', id: 'A1234567', rank: '5급', empGroup: '전입', bank: '기업', account: '123-456789-01-012', included: true },
-          { name: '김영희', id: 'B7654321', rank: '6급', empGroup: includeGrp ? '파견' : '전입', bank: '농협', account: '3021234567890', included: true }
-        );
-      }
-      if (includeGrp) list.sort((a, b) => (a.empGroup === b.empGroup ? 0 : a.empGroup === '전입' ? -1 : 1));
+    function renderPreview() {
+      const list = settled[currentTab] || [];
+      const sumHours = list.reduce((s, r) => s + r.actualHours, 0);
+      const sumBase = list.reduce((s, r) => s + r.basePay, 0);
+      const sumActual = list.reduce((s, r) => s + r.actualPay, 0);
+      const sumTotal = list.reduce((s, r) => s + r.totalPay, 0);
 
-      const aoa = [
-        includeGrp ? ['성명', '고유식별번호', '직급', '구분', '은행', '계좌번호', '정산대상'] : ['성명', '고유식별번호', '직급', '은행', '계좌번호', '정산대상'],
-        ...list.map(x => {
-          const inc = x.included === false ? '제외' : '포함';
-          return includeGrp ? [x.name, x.id, x.rank, x.empGroup, x.bank, x.account, inc] : [x.name, x.id, x.rank, x.bank, x.account, inc];
-        })
-      ];
+      document.getElementById('summaryBar').innerHTML = `
+        <span>대상인원: ${list.length}명</span>
+        <span>실적시간 계: ${sumHours.toLocaleString()}시간</span>
+        <span>기본금액 계: ${sumBase.toLocaleString()}원</span>
+        <span>실적금액 계: ${sumActual.toLocaleString()}원</span>
+        <span style="color:var(--primary);">총 합계금액: ${sumTotal.toLocaleString()}원</span>
+      `;
 
+      document.getElementById('previewBody').innerHTML = list.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${r.rank}</td>
+          <td>${r.name}</td>
+          <td>${r.id}</td>
+          <td>${r.shortage ?? ''}</td>
+          <td style="text-align:right">${r.rate.toLocaleString()}</td>
+          <td>${r.baseHours}</td>
+          <td>${r.actualHours}</td>
+          <td style="text-align:right">${r.basePay.toLocaleString()}</td>
+          <td style="text-align:right">${r.actualPay.toLocaleString()}</td>
+          <td style="text-align:right; font-weight:700">${r.totalPay.toLocaleString()}</td>
+          <td>${r.bank}</td>
+          <td>${r.account}</td>
+          <td>${r.note}</td>
+        </tr>
+      `).join('');
+    }
+
+    // 1. 마스터파일 서식 다운로드
+    function downloadMasterTemplate() {
       const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.aoa_to_sheet(aoa);
-      ws['!cols'] = includeGrp
-        ? [{ wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 24 }, { wch: 10 }]
-        : [{ wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 12 }, { wch: 24 }, { wch: 10 }];
-      const acctCol = includeGrp ? 'F' : 'E';
-      for (let r = 2; r <= aoa.length; r++) {
-        if (ws[`B${r}`]) ws[`B${r}`].z = '@';
-        if (ws[`${acctCol}${r}`]) ws[`${acctCol}${r}`].z = '@';
-      }
+      const data = [
+        ['성명', '고유식별번호', '직급', '구분', '은행', '계좌번호', '정산대상'],
+        ['홍길동', 'A0101234', '7급', '전입', '기업', '010-1234-5678', '포함'],
+        ['김철수', 'B0205678', '6급', '파견', '농협', '302-1234-5678-91', '포함'],
+        ['이영희', 'A0309999', '시선제임기제다급', '전입', '신한', '110-123-456789', '포함']
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(data);
+      ws['!cols'] = [{wch:10},{wch:14},{wch:18},{wch:8},{wch:10},{wch:20},{wch:10}];
       XLSX.utils.book_append_sheet(wb, ws, '직원계좌마스터');
-      const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      downloadBlob(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `직원계좌_마스터${includeGrp ? '' : '_기본'}_${today}.xlsx`);
+      XLSX.writeFile(wb, '직원계좌_마스터_서식.xlsx');
     }
 
-    // 3) 검토 테이블 렌더링 및 실시간 편집
-    function getFilteredRecords() {
-      const dept = $('dept-filter').value;
-      const grp = hasDispatchMode === 'YES' ? $('group-filter').value : 'ALL';
-      const chk = $('check-filter').value;
-      const kw = $('name-search-input').value.trim().toLowerCase();
-
-      return employeeRecords.filter(e =>
-        (dept === 'ALL' || e.dept === dept) &&
-        (grp === 'ALL' || e.empGroup === grp) &&
-        (chk === 'ALL' || (chk === 'CHECKED' ? e.included : !e.included)) &&
-        (!kw || e.name.toLowerCase().includes(kw) || e.empId.toLowerCase().includes(kw))
-      );
-    }
-
-    function renderReviewTable() {
-      const filtered = getFilteredRecords();
-      const isYes = hasDispatchMode === 'YES';
-      const inc = employeeRecords.filter(e => e.included);
-
-      $('selected-count-label').textContent = isYes
-        ? `총 ${inc.length}명 (전입 ${inc.filter(e => e.empGroup === '전입').length}명 · 파견 ${inc.filter(e => e.empGroup === '파견').length}명)`
-        : `총 ${inc.length}명`;
-
-      const ranks = Object.keys(unitRates);
-      $('review-tbody').innerHTML = filtered.map(emp => {
-        const idx = employeeRecords.indexOf(emp);
-        const rankList = ranks.includes(emp.displayRank) ? ranks : [emp.displayRank, ...ranks];
-        const optHtml = rankList.map(rk => `<option value="${escapeHtml(rk)}" ${emp.displayRank === rk ? 'selected' : ''}>${escapeHtml(rk)}</option>`).join('');
-
-        return `
-          <tr class="${emp.included ? '' : 'row-excluded'}">
-            <td class="sticky-col-chk" style="text-align:center; white-space:nowrap;">
-              <input type="checkbox" ${emp.included ? 'checked' : ''} onchange="onToggleInclude(${idx}, this.checked)">
-              ${emp.isManual ? `<button type="button" class="btn-del-row" title="추가한 행 삭제" onclick="deleteManualEmployeeRow(${idx})">✕</button>` : ''}
-            </td>
-            ${isYes ? `
-              <td class="sticky-col-grp">
-                <select class="${emp.empGroup === '파견' ? 'grp-dispatch' : 'grp-transfer'}" onchange="onEmpGroupChange(${idx}, this.value)">
-                  <option value="전입" ${emp.empGroup === '전입' ? 'selected' : ''}>전입</option>
-                  <option value="파견" ${emp.empGroup === '파견' ? 'selected' : ''}>파견</option>
-                </select>
-              </td>` : ''}
-            <td style="text-align:center;">
-              <span class="${emp.sheetType === 'S3' ? 'badge-sheet3' : 'badge-sheet2'}">${emp.sheetType === 'S3' ? '시트3(임기제)' : '시트2(일반)'}</span>
-            </td>
-            <td><select onchange="onRankSelectChange(${idx}, this.value)">${optHtml}</select></td>
-            <td class="sticky-col-name"><input type="text" value="${escapeHtml(emp.name)}" onchange="onEmpFieldEdit(${idx}, 'name', this.value.trim())"></td>
-            <td><input type="text" class="sensitive-field" value="${escapeHtml(emp.empId)}" onchange="onEmpFieldEdit(${idx}, 'empId', this.value.trim())"></td>
-            <td style="text-align:right; color:#475569;">${emp.actualDays}일</td>
-            <td><input type="number" class="num-cell" min="0" max="15" value="${emp.shortageDays || ''}" placeholder="0" onchange="onEmpFieldEdit(${idx}, 'shortageDays', Math.max(0, Number(this.value) || 0))"></td>
-            <td style="text-align:right; font-weight:600;">${emp.approvedHours}h</td>
-            <td><input type="number" class="leave-input" min="0" max="57" step="1" value="${emp.leaveConvHours}" oninput="onLeaveConvChange(${idx}, this.value)"></td>
-            <td><input type="number" id="net-hrs-${idx}" class="num-cell" min="0" max="57" step="1" value="${emp.netActualHours}" style="font-weight:700; color:#1d4ed8;" onchange="onEmpFieldEdit(${idx}, 'netActualHours', Math.max(0, Math.min(57, Number(this.value) || 0)))"></td>
-            <td><input type="text" list="bank-name-suggestions" value="${escapeHtml(emp.bank)}" placeholder="예: 기업" onchange="onBankFieldEdit(${idx}, this)"></td>
-            <td><input type="text" class="sensitive-field" value="${escapeHtml(emp.account)}" placeholder="계좌번호" onchange="onEmpFieldEdit(${idx}, 'account', this.value.trim())"></td>
-            <td><input type="text" id="note-inp-${idx}" value="${escapeHtml(emp.note)}" placeholder="비고" onchange="onEmpFieldEdit(${idx}, 'note', this.value)"></td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function markDirtyAndSync(rerender = false) {
-      window.hasUnsavedPortalData = true;
-      if (rerender) renderReviewTable();
-      if ($('output-section').style.display !== 'none') refreshOutputView();
-    }
-
-    function onEmpFieldEdit(idx, field, val) { if (employeeRecords[idx]) { employeeRecords[idx][field] = val; markDirtyAndSync(); } }
-    function onBankFieldEdit(idx, el) { if (employeeRecords[idx]) { el.value = normalizeBankName(el.value); employeeRecords[idx].bank = el.value; markDirtyAndSync(); } }
-    function onToggleInclude(idx, checked) { employeeRecords[idx].included = checked; markDirtyAndSync(true); }
-    function onEmpGroupChange(idx, grp) { employeeRecords[idx].empGroup = normalizeEmpGroup(grp); markDirtyAndSync(true); }
-    function toggleAllVisible(checked) { getFilteredRecords().forEach(e => { e.included = checked; }); markDirtyAndSync(true); }
-
-    function onRankSelectChange(idx, newRank) {
-      const emp = employeeRecords[idx];
-      emp.displayRank = newRank;
-      emp.sheetType = newRank.startsWith('시선제') ? 'S3' : 'S2';
-      emp.unitPrice = resolveUnitRate(newRank, emp.unitPrice);
-      markDirtyAndSync(true);
-    }
-
-    function onLeaveConvChange(idx, val) {
-      const emp = employeeRecords[idx];
-      const conv = Math.max(0, Number(val) || 0);
-      emp.leaveConvHours = conv;
-      emp.netActualHours = Math.max(0, Math.min(57, emp.approvedHours) - conv);
-      emp.note = conv > 0 ? `초과근무연가전환 ${conv}시간` : '';
-      if ($(`net-hrs-${idx}`)) $(`net-hrs-${idx}`).value = emp.netActualHours;
-      if ($(`note-inp-${idx}`)) $(`note-inp-${idx}`).value = emp.note;
-      markDirtyAndSync();
-    }
-
-    function addManualEmployeeRow() {
-      const grp = (hasDispatchMode === 'YES' && $('group-filter').value === '파견') ? '파견' : '전입';
-      employeeRecords.push({
-        uid: `MANUAL_${Date.now()}`, origOrder: employeeRecords.length + 100, included: true, empGroup: grp,
-        dept: primaryDeptName, empId: '', name: '', rawRank: '7급', sheetType: 'S2', displayRank: '7급',
-        unitPrice: resolveUnitRate('7급'), actualDays: 15, shortageDays: 0, approvedHours: 0,
-        leaveConvHours: 0, netActualHours: 0, bank: '', account: '', note: '', isManual: true
-      });
-      $('dept-filter').value = 'ALL';
-      $('check-filter').value = 'ALL';
-      markDirtyAndSync(true);
-    }
-
-    function deleteManualEmployeeRow(idx) {
-      if (employeeRecords[idx]?.isManual) { employeeRecords.splice(idx, 1); markDirtyAndSync(true); }
-    }
-
-    // 4) 출력 산출, 검증, 탭 전환, 클립보드 복사
-    const sortByRank = (list) => [...list].sort((a, b) =>
-      ((RANK_SORT_ORDER[a.displayRank] ?? 99) - (RANK_SORT_ORDER[b.displayRank] ?? 99)) || (a.origOrder - b.origOrder)
-    );
-
-    function generateSettlementOutputs() {
-      const inc = employeeRecords.filter(e => e.included && e.name.trim() !== '');
-      if (inc.length === 0) return alert('정산 대상 인원이 1명도 선택되지 않았습니다.');
-
-      if (hasDispatchMode === 'YES') {
-        const tCnt = inc.filter(e => e.empGroup === '전입').length;
-        const dCnt = inc.filter(e => e.empGroup === '파견').length;
-        if (tCnt === 0 && dCnt > 0) selectedOutputGroup = '파견';
-        else if (dCnt === 0 && tCnt > 0) selectedOutputGroup = '전입';
-      }
-
-      refreshOutputView();
-      setVisible('output-section', true);
-      $('output-section').scrollIntoView({ behavior: 'smooth' });
-    }
-
-    function setSelectedOutputGroup(grp) {
-      selectedOutputGroup = normalizeEmpGroup(grp);
-      refreshOutputView();
-    }
-
-    function refreshOutputView() {
-      const incAll = employeeRecords.filter(e => e.included && e.name.trim() !== '');
-      const isYes = hasDispatchMode === 'YES';
-
-      if (isYes) {
-        $('radio-cnt-transfer').textContent = incAll.filter(e => e.empGroup === '전입').length;
-        $('radio-cnt-dispatch').textContent = incAll.filter(e => e.empGroup === '파견').length;
-        document.querySelectorAll('input[name="target-group-top"], input[name="target-group-bot"]').forEach(r => { r.checked = r.value === selectedOutputGroup; });
-        const isTr = selectedOutputGroup === '전입';
-        $('pill-top-transfer').className = `radio-pill ${isTr ? 'active-transfer' : ''}`;
-        $('pill-bot-transfer').className = `radio-pill ${isTr ? 'active-transfer' : ''}`;
-        $('pill-top-dispatch').className = `radio-pill ${!isTr ? 'active-dispatch' : ''}`;
-        $('pill-bot-dispatch').className = `radio-pill ${!isTr ? 'active-dispatch' : ''}`;
-      } else {
-        $('no-dispatch-total-cnt').textContent = incAll.length;
-      }
-
-      updateDownloadButtonsLabel();
-
-      const target = isYes ? incAll.filter(e => e.empGroup === selectedOutputGroup) : incAll;
-      finalSheets.s2 = sortByRank(target.filter(e => e.sheetType === 'S2'));
-      finalSheets.s3 = sortByRank(target.filter(e => e.sheetType === 'S3'));
-      finalSheets.s1 = [...finalSheets.s2, ...finalSheets.s3];
-
-      $('cnt-s1').textContent = finalSheets.s1.length;
-      $('cnt-s2').textContent = finalSheets.s2.length;
-      $('cnt-s3').textContent = finalSheets.s3.length;
-
-      // 금액 요약 계산
-      let hoursSum = 0, baseSum = 0, actSum = 0;
-      finalSheets.s1.forEach(e => {
-        const rate = resolveUnitRate(e.displayRank, e.unitPrice);
-        const shortage = Number(e.shortageDays) || 0;
-        const hrs = Math.min(57, Math.max(0, Number(e.netActualHours) || 0));
-        const baseFull = rate * 10;
-        hoursSum += hrs;
-        baseSum += Math.max(0, baseFull - Math.floor((baseFull * (shortage / 15)) / 10) * 10);
-        actSum += Math.floor((rate * hrs) / 10) * 10;
-      });
-      $('sum-out-people').textContent = `${finalSheets.s1.length}명`;
-      $('sum-out-hours').textContent = `${hoursSum.toLocaleString()}시간`;
-      $('sum-out-base-amt').textContent = `${baseSum.toLocaleString()}원`;
-      $('sum-out-act-amt').textContent = `${actSum.toLocaleString()}원`;
-      $('sum-out-total-amt').textContent = `${(baseSum + actSum).toLocaleString()}원`;
-
-      renderSheetPreviews();
-      renderValidationWarnings();
-    }
-
-    function renderSheetPreviews() {
-      const scope = hasDispatchMode === 'YES' ? `[${selectedOutputGroup}] 구분에 해당하는 ` : '';
-      const emptyRow = (cols, label) => `<tr><td colspan="${cols}" style="text-align:center; color:#64748b; padding:18px;">${scope}${label} 없습니다.</td></tr>`;
-
-      $('out-s1-tbody').innerHTML = finalSheets.s1.length === 0 ? emptyRow(6, '정산 대상 인원이') : finalSheets.s1.map((e, i) => `
-        <tr>
-          <td style="text-align:center; color:#64748b;">${i + 4}행</td>
-          <td class="col-highlight">${escapeHtml(e.name)}</td>
-          <td class="col-highlight sensitive-field">${escapeHtml(e.empId)}</td>
-          <td class="col-highlight" style="text-align:center;">${e.shortageDays > 0 ? e.shortageDays : ''}</td>
-          <td class="col-muted" style="text-align:center;">10</td>
-          <td class="col-highlight" style="text-align:right; color:#1d4ed8;">${e.netActualHours}</td>
-        </tr>`).join('');
-
-      const renderPayRows = (list, hasBaseCol) => list.map((e, i) => `
-        <tr>
-          <td style="text-align:center;">${i + 1}</td>
-          <td class="col-highlight">${escapeHtml(e.displayRank)}</td>
-          <td class="col-highlight">${escapeHtml(e.name)}</td>
-          <td class="col-highlight" style="text-align:center;">${e.shortageDays > 0 ? e.shortageDays : ''}</td>
-          <td class="col-highlight" style="text-align:right;">${resolveUnitRate(e.displayRank, e.unitPrice)}</td>
-          ${hasBaseCol ? '<td class="col-muted" style="text-align:center;">10</td>' : ''}
-          <td class="col-highlight" style="text-align:right; color:#1d4ed8;">${e.netActualHours}</td>
-          <td class="col-highlight">${escapeHtml(e.bank)}</td>
-          <td class="col-highlight sensitive-field">${escapeHtml(e.account)}</td>
-          <td class="col-highlight">${escapeHtml(e.note)}</td>
-        </tr>`).join('');
-
-      $('out-s2-tbody').innerHTML = finalSheets.s2.length === 0 ? emptyRow(9, '일반직·일반임기제 인원이') : renderPayRows(finalSheets.s2, false);
-      $('out-s3-tbody').innerHTML = finalSheets.s3.length === 0 ? emptyRow(10, '시간선택제임기제 인원이') : renderPayRows(finalSheets.s3, true);
-    }
-
-    function renderValidationWarnings() {
-      const box = $('validation-warn-box');
-      const list = finalSheets.s1;
-      const checks = [
-        { items: list.filter(e => !e.bank?.trim() || !e.account?.trim()), label: '은행 또는 계좌번호 누락', tail: '' },
-        { items: list.filter(e => !e.empId?.trim()), label: '고유식별번호 공란', tail: '' },
-        { items: list.filter(e => Number(e.netActualHours) === 0), label: '실적시간 0시간 포함 대상', tail: ' (기본시간만 지급되는 경우 정상)' }
-      ].filter(c => c.items.length > 0);
-
-      if (checks.length === 0) return setVisible('validation-warn-box', false);
-      setVisible('validation-warn-box', true);
-      box.innerHTML = `<div style="font-weight:800; margin-bottom:4px;">⚠️ 산출 전 확인 사항 (복사 및 다운로드는 정상 진행됩니다)</div>` +
-        checks.map(c => `• <strong>${c.label} (${c.items.length}명):</strong> ${c.items.map(e => escapeHtml(e.name)).join(', ')}${c.tail}`).join('<br>');
-    }
-
-    function switchSheetTab(tabKey) {
-      ['s1', 's2', 's3'].forEach(k => {
-        setVisible(`panel-${k}`, k === tabKey);
-        $(`tab-btn-${k}`).classList.toggle('active', k === tabKey);
-      });
-    }
-
-    function copySheetCols(sheetKey, mode, btnEl) {
-      const list = finalSheets[sheetKey] || [];
-      if (list.length === 0) return;
-
-      const lines = list.map(e => {
-        const sh = e.shortageDays > 0 ? String(e.shortageDays) : '';
-        const rt = String(resolveUnitRate(e.displayRank, e.unitPrice));
-        const hr = String(e.netActualHours);
-        if (sheetKey === 's1') {
-          if (mode === 'ABC') return [e.name, e.empId, sh].join('\t');
-          if (mode === 'E') return hr;
-          return [e.name, e.empId, sh, '10', hr].join('\t');
-        }
-        if (mode === 'BCDE') return [e.displayRank, e.name, sh, rt].join('\t');
-        if (mode === 'G') return hr;
-        if (mode === 'LMN') return [e.bank, e.account, e.note].join('\t');
-        return [e.displayRank, e.name, sh, rt, '10', hr, e.bank, e.account, e.note].join('\t');
-      });
-      copyTsvToClipboard(lines.join('\n'), btnEl);
-    }
-
-    async function copyTsvToClipboard(text, btnEl, customMsg) {
-      const prefix = hasDispatchMode === 'YES' ? `[${selectedOutputGroup}] ` : '';
-      try {
-        await navigator.clipboard.writeText(text);
-        if (btnEl) {
-          const orig = btnEl.textContent;
-          btnEl.textContent = customMsg || `✅ ${prefix}복사됨! Ctrl+V`;
-          setTimeout(() => { btnEl.textContent = orig; }, 2000);
-        }
-      } catch {
-        const ta = Object.assign(document.createElement('textarea'), { value: text });
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        alert(customMsg || `${prefix}데이터가 클립보드에 복사되었습니다.`);
-      }
-    }
-
-    // 5) 3시트 통합 엑셀 다운로드
-    function downloadReferenceWorkbook() {
-      if (finalSheets.s1.length === 0) {
-        return alert(hasDispatchMode === 'YES' ? `[${selectedOutputGroup}] 구분에 해당하는 정산 대상 인원이 없습니다.` : '정산 대상 인원이 없습니다.');
-      }
-
-      const y = metaPeriod.length === 6 ? metaPeriod.slice(0, 4) : new Date().getFullYear();
-      const m = metaPeriod.length === 6 ? Number(metaPeriod.slice(4)) : (new Date().getMonth() + 1);
-
-      const s1Aoa = [
-        ['=========== 작성시 주의 사항 ==================='],
-        ['성명', '고유식별번호', '출근미달일수', '시간외수당', '', '', '', '야간근무수당', '휴일근무수당'],
-        ['성명', '고유식별번호', '출근미달일수', '기본시간', '실적시간', '조정금액', '조정사유', '시간', '일수'],
-        ...finalSheets.s1.map(e => [e.name, e.empId, e.shortageDays > 0 ? e.shortageDays : '', 10, e.netActualHours, 0, '', 0, 0])
-      ];
-
-      const buildPayAoa = (title, list) => {
-        const last = Math.max(4, 3 + list.length);
-        const sumF = (col) => (list.length > 0 ? { f: `SUM(${col}4:${col}${last})` } : 0);
-        return [
-          [title],
-          ['연번', '직급', '성 명', '15일중 출근미달일수', '단가', '기본시간', '실적시간', '기본금액', '실적금액', '조정금액', '합계금액', '은행', '계좌번호', '비 고'],
-          ['계', '', '', '', '', '', sumF('G'), sumF('H'), sumF('I'), sumF('J'), sumF('K'), '', '', `${m}월 근무일수: ${metaWorkDays}일`],
-          ...list.map((e, i) => {
-            const r = 4 + i;
-            return [
-              i + 1, e.displayRank, e.name, e.shortageDays > 0 ? e.shortageDays : '',
-              resolveUnitRate(e.displayRank, e.unitPrice), 10, e.netActualHours,
-              { f: `E${r}*F${r}-ROUNDDOWN(((E${r}*F${r})*(N(D${r})/15)),-1)` },
-              { f: `ROUNDDOWN(E${r}*(IF(G${r}>57,57,G${r})),-1)` },
-              '', { f: `SUM(H${r}:J${r})` }, e.bank, e.account, e.note
-            ];
-          })
-        ];
-      };
-
-      const s2Aoa = buildPayAoa(`${y}년 ${m}월 시간외근무수당 지급내역(일반직, 일반임기제)`, finalSheets.s2);
-      const s3Aoa = buildPayAoa(`${y}년 ${m}월 시간외근무수당 지급내역(시선제임기제,한시임기제,전문임기제)`, finalSheets.s3);
+    // 2. 부서별인사랑파일 서식 다운로드 (전입 / 파견)
+    function downloadResult(group) {
+      const list = settled[group];
+      if (!list || !list.length) return;
 
       const wb = XLSX.utils.book_new();
-      const ws1 = XLSX.utils.aoa_to_sheet(s1Aoa);
-      const ws2 = XLSX.utils.aoa_to_sheet(s2Aoa);
-      const ws3 = XLSX.utils.aoa_to_sheet(s3Aoa);
 
-      ws1['!cols'] = [{ wch: 11 }, { wch: 15 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 11 }, { wch: 16 }, { wch: 10 }, { wch: 10 }];
-      for (let r = 4; r <= s1Aoa.length; r++) if (ws1[`B${r}`]) ws1[`B${r}`].z = '@';
+      // Sheet1: 인사랑 업로드용 시트
+      const notice = " =========== 작성시 주의 사항 ===================\n1. 1,2,3번째 행은 타이틀로써 아래 예제문을 따르십시요. 삭제하면 안됩니다.\n2. 4번째 행부터 입력될 데이터를 작성합니다.\n3. '시간'은 야간근무시간을 입력합니다.\n4. '일수'는 휴일근무일수를 입력합니다.\n5. '조정금액'은 콤마(,)의 유무와 상관없습니다.\n6. '출근미달일수'는 기본출근일수 15일에 미달하는 일수를 입력합니다.";
+      const s1Rows = [
+        [notice, null, null, null, null, null, null, null, null],
+        ['성명', '고유식별번호', '출근미달일수', '시간외수당', null, null, null, '야간근무수당', '휴일근무수당'],
+        ['성명', '고유식별번호', '출근미달일수', '기본시간', '실적시간', '조정금액', '조정사유', '시간', '일수'],
+        ...list.map(r => [r.name, r.id, r.shortage, r.baseHours, r.actualHours, 0, null, 0, 0])
+      ];
+      const ws1 = XLSX.utils.aoa_to_sheet(s1Rows);
+      ws1['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
+        { s: { r: 1, c: 3 }, e: { r: 1, c: 6 } }
+      ];
+      ws1['!cols'] = [{wch:10},{wch:14},{wch:12},{wch:10},{wch:10},{wch:10},{wch:14},{wch:10},{wch:10}];
+      XLSX.utils.book_append_sheet(wb, ws1, 'Sheet1');
 
-      const border = {
-        top: { style: 'thin', color: { rgb: 'CBD5E1' } }, bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
-        left: { style: 'thin', color: { rgb: 'CBD5E1' } }, right: { style: 'thin', color: { rgb: 'CBD5E1' } }
-      };
-      const cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N'];
-
-      [ws2, ws3].forEach((ws, idx) => {
-        const rowLen = idx === 0 ? s2Aoa.length : s3Aoa.length;
-        ws['!cols'] = [
-          { wch: 6 }, { wch: 16 }, { wch: 10 }, { wch: 14 }, { wch: 10 }, { wch: 9 }, { wch: 9 },
-          { wch: 12 }, { wch: 12 }, { wch: 11 }, { wch: 13 }, { wch: 10 }, { wch: 22 }, { wch: 24 }
+      // 지급내역 시트 생성 헬퍼
+      const buildPaySheet = (title, items) => {
+        const lastRow = items.length + 3;
+        const rows = [
+          [title, null, null, null, null, null, null, null, null, null, null, null, null, null],
+          ['연번', '직급', '성 명', '15일중\n출근\n미달일수', '단가', '기본\n시간', '실적\n시간', '기본\n금액', '실적\n금액', '조정금액\n(승진,현업,\n착오정산 등)', '합계금액', '은행', '계좌번호', '비 고'],
+          ['계', null, null, null, null, null,
+            { f: `SUM(G4:G${lastRow})` },
+            { f: `SUM(H4:H${lastRow})` },
+            { f: `SUM(I4:I${lastRow})` },
+            { f: `SUM(J4:J${lastRow})` },
+            { f: `SUM(K4:K${lastRow})` },
+            null, null, `${meta.month}월 근무일수: ${meta.workDays}일`
+          ]
         ];
-        ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 13 } }];
-        if (ws['A1']) ws['A1'].s = { font: { name: '맑은 고딕', sz: 13, bold: true }, alignment: { horizontal: 'left', vertical: 'center' } };
 
-        cols.forEach(c => {
-          const isSumNum = ['G', 'H', 'I', 'J', 'K'].includes(c);
-          if (ws[`${c}2`]) ws[`${c}2`].s = { font: { name: '맑은 고딕', sz: 10, bold: true }, fill: { fgColor: { rgb: 'E2E8F0' } }, alignment: { horizontal: 'center', vertical: 'center', wrapText: true }, border };
-          if (ws[`${c}3`]) ws[`${c}3`].s = { font: { name: '맑은 고딕', sz: 10, bold: true }, fill: { fgColor: { rgb: 'F1F5F9' } }, alignment: { horizontal: isSumNum ? 'right' : 'center', vertical: 'center' }, border, numFmt: isSumNum ? '#,##0' : undefined };
+        items.forEach((r, idx) => {
+          const rn = idx + 4;
+          rows.push([
+            idx + 1, r.rank, r.name, r.shortage, r.rate, r.baseHours, r.actualHours,
+            { f: `E${rn}*F${rn}-ROUNDDOWN(((E${rn}*F${rn})*(D${rn}/15)),-1)` },
+            { f: `ROUNDDOWN(E${rn}*(IF(G${rn}>57,57,G${rn})),-1)` },
+            null,
+            { f: `SUM(H${rn}:J${rn})` },
+            r.bank, r.account, r.note || null
+          ]);
         });
 
-        for (let r = 4; r <= rowLen; r++) {
-          cols.forEach(c => {
-            if (!ws[`${c}${r}`]) return;
-            const isNum = ['E', 'F', 'G', 'H', 'I', 'J', 'K'].includes(c);
-            ws[`${c}${r}`].s = {
-              font: { name: '맑은 고딕', sz: 10 },
-              alignment: { horizontal: isNum ? 'right' : (c === 'M' || c === 'N' ? 'left' : 'center'), vertical: 'center' },
-              border, numFmt: isNum ? '#,##0' : undefined
-            };
-          });
-          if (ws[`M${r}`]) ws[`M${r}`].z = '@';
-        }
-      });
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 13 } }];
+        ws['!cols'] = [{wch:6},{wch:16},{wch:10},{wch:10},{wch:10},{wch:8},{wch:8},{wch:12},{wch:12},{wch:14},{wch:12},{wch:10},{wch:18},{wch:22}];
+        return ws;
+      };
 
-      XLSX.utils.book_append_sheet(wb, ws1, 'Sheet1');
-      XLSX.utils.book_append_sheet(wb, ws2, '지급내역(1.일반직,일반임기제)');
-      XLSX.utils.book_append_sheet(wb, ws3, '(2.임기제)');
+      const generalList = list.filter(r => !r.isSpecialImgi);
+      const specialList = list.filter(r => r.isSpecialImgi);
 
-      const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      const fileName = hasDispatchMode === 'YES'
-        ? `${selectedOutputGroup === '전입' ? '1.부서별인사랑파일' : '2.부서별인사랑파일'} (${y}년 ${m}월, ${selectedOutputGroup}).xlsx`
-        : `부서별인사랑파일 (${y}년 ${m}월).xlsx`;
-      downloadBlob(blob, fileName);
-    }
+      if (generalList.length) {
+        const title1 = `${meta.year}년 ${meta.month}월 시간외근무수당 지급내역(일반직, 일반임기제)`;
+        XLSX.utils.book_append_sheet(wb, buildPaySheet(title1, generalList), '지급내역(1.일반직,일반임기제)');
+      }
+      if (specialList.length) {
+        const title2 = `${meta.year}년 ${meta.month}월 시간외근무수당 지급내역(시선제임기제,한시임기제,전문임기제)`;
+        XLSX.utils.book_append_sheet(wb, buildPaySheet(title2, specialList), '(2.임기제)');
+      }
 
-    function downloadBlob(blob, filename) {
-      if (typeof triggerBlobDownload === 'function') return triggerBlobDownload(blob, filename);
-      const url = URL.createObjectURL(blob);
-      const a = Object.assign(document.createElement('a'), { href: url, download: filename, style: 'display:none' });
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 200);
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      XLSX.writeFile(wb, `1.부서별인사랑파일 (${meta.year}년 ${meta.month}월, ${group}).xlsx`);
     }
   </script>
 </body>
